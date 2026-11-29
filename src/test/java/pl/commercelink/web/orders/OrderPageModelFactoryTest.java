@@ -224,10 +224,12 @@ class OrderPageModelFactoryTest {
         // when
         OrderPageModel open = factory.build(order(OrderStatus.Assembly), List.of(), superAdmin, PL);
         OrderPageModel completed = factory.build(order(OrderStatus.Completed), List.of(), superAdmin, PL);
+        OrderPageModel cancelled = factory.build(order(OrderStatus.Cancelled), List.of(), superAdmin, PL);
 
         // then
         assertThat(open.header().clientOrderUrl()).startsWith("https://app.example");
         assertThat(completed.header().clientOrderUrl()).isNull();
+        assertThat(cancelled.header().clientOrderUrl()).isNull();
     }
 
     @Test
@@ -251,6 +253,26 @@ class OrderPageModelFactoryTest {
         assertThat(page.readOnly()).isTrue();
         assertThat(page.header().completedAutomatically()).isTrue();
         assertThat(page.backHref()).isEqualTo("/dashboard/orders?view=Completed");
+    }
+
+    @Test
+    void theHeaderOfACancelledOrderSaysWhenItWasCancelled() {
+        // given
+        OrderPageModelFactory.Viewer viewer = new OrderPageModelFactory.Viewer(false, true, null);
+        Order cancelled = order(OrderStatus.Cancelled);
+        cancelled.setCancelledAt(LocalDateTime.of(2026, 11, 12, 14, 25));
+        Order cancelledBeforeTheDateWasRecorded = order(OrderStatus.Cancelled);
+        cancelledBeforeTheDateWasRecorded.setOrderedAt(LocalDateTime.of(2026, 11, 3, 10, 0));
+
+        // when
+        OrderPageModel dated = factory.build(cancelled, List.of(), viewer, PL);
+        OrderPageModel undated = factory.build(cancelledBeforeTheDateWasRecorded, List.of(), viewer, PL);
+        OrderPageModel open = factory.build(order(OrderStatus.New), List.of(), viewer, PL);
+
+        // then: the order date never stands in for it
+        assertThat(dated.header().cancelledAt()).isEqualTo("12.11.2026, 14:25");
+        assertThat(undated.header().cancelledAt()).isNull();
+        assertThat(open.header().cancelledAt()).isNull();
     }
 
     @Test
@@ -2576,5 +2598,31 @@ class OrderPageModelFactoryTest {
         // then
         assertThat(shipping.rmaHref()).isNull();
         assertThat(superAdmin.rmaHref()).isNull();
+    }
+
+    @Test
+    void aStoreThatReleasedItsDocumentsKeepsTheOrderEditableAfterThem() {
+        // given
+        Order order = order(OrderStatus.Realization);
+        order.addDocument(new Document("wz-1", "WZ/1", null, DocumentType.GoodsIssue));
+        order.addDocument(new Document("fv-1", "FV/1", null, DocumentType.InvoiceVat));
+        List<OrderItem> items = List.of(item(FulfilmentStatus.New));
+
+        // when
+        OrderPageModel locked = factory.build(order, items, ADMIN, PL);
+        FulfilmentConfiguration fulfilment = new FulfilmentConfiguration();
+        fulfilment.setOrderEditAfterWarehouseDocuments(true);
+        fulfilment.setOrderEditAfterSaleDocuments(true);
+        storesRepository.findById("store-1").setFulfilmentConfiguration(fulfilment);
+        OrderPageModel released = factory.build(order, items, ADMIN, PL);
+
+        // then
+        assertThat(locked.items().canAddItems()).isFalse();
+        assertThat(locked.items().selectable()).isFalse();
+        assertThat(locked.customer().billingLockedKey()).isEqualTo("order.customer.billing.locked");
+        assertThat(released.items().canAddItems()).isTrue();
+        assertThat(released.items().selectable()).isTrue();
+        assertThat(released.items().bulkStandalone().action()).isEqualTo(BulkAction.REMOVE);
+        assertThat(released.customer().billingLockedKey()).isNull();
     }
 }

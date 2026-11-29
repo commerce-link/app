@@ -1,5 +1,6 @@
 package pl.commercelink.inventory.supplier;
 
+import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 import pl.commercelink.starter.storage.FileStorage;
@@ -15,6 +16,7 @@ import java.util.Map;
 public class StoreFeedRepository {
 
     private static final String FEED_MARKER = "-feed.";
+    private static final String HASH_EXTENSION = "sha256";
 
     private final FileStorage fileStorage;
     private final String bucketName;
@@ -26,6 +28,12 @@ public class StoreFeedRepository {
 
     public void store(String storeId, String supplierName, byte[] data, String fileExtension) {
         fileStorage.put(bucketName, key(storeId, supplierName, fileExtension), data);
+    }
+
+    // The hash is kept next to the feed under the feed's prefix, so deleting the feed deletes it too.
+    HashedFeedFile hashedFeed(String storeId, String supplierName, String fileExtension) {
+        return new HashedFeedFile(fileStorage, bucketName,
+                key(storeId, supplierName, fileExtension), key(storeId, supplierName, HASH_EXTENSION));
     }
 
     public boolean canRead(String storeId, String supplierName, String fileExtension) {
@@ -53,7 +61,7 @@ public class StoreFeedRepository {
             if (marker <= 0) {
                 continue;
             }
-            byIdentity.put(fileName.substring(0, marker), entry.getValue());
+            byIdentity.merge(fileName.substring(0, marker), entry.getValue(), ObjectUtils::max);
         }
         return byIdentity;
     }

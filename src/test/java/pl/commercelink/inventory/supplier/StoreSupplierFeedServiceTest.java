@@ -1,20 +1,25 @@
 package pl.commercelink.inventory.supplier;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import pl.commercelink.inventory.StoreInventoryProvider;
+import pl.commercelink.inventory.StoreInventoryRefreshPublisher;
 import pl.commercelink.inventory.supplier.api.FeedData;
 import pl.commercelink.inventory.supplier.api.SupplierProvider;
 import pl.commercelink.inventory.supplier.api.SupplierProviderDescriptor;
 import pl.commercelink.inventory.supplier.api.support.ResourceDownloadException;
 import pl.commercelink.provider.api.ProviderField;
+import pl.commercelink.starter.storage.FileStorage;
 import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,15 +31,36 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class StoreSupplierFeedServiceTest {
 
+    private static final String BUCKET = "commercelink-stores";
+    private static final String FEED_KEY = "store-1/supplier-feeds/wortmann-feed.csv";
+    private static final String HASH_KEY = "store-1/supplier-feeds/wortmann-feed.sha256";
+    private static final Instant STORED_AT = Instant.parse("2026-11-14T02:00:00Z");
+
     @Mock
     private StoresRepository storesRepository;
     @Mock
     private SupplierProviderFactory supplierProviderFactory;
     @Mock
-    private StoreFeedRepository storeFeedRepository;
+    private FileStorage fileStorage;
+    @Mock
+    private StoreInventoryProvider storeInventoryProvider;
+    @Mock
+    private StoreInventoryRefreshPublisher storeInventoryRefresh;
 
-    @InjectMocks
     private StoreSupplierFeedService service;
+
+    @BeforeEach
+    void setUp() {
+        StoreFeedRepository storeFeedRepository = new StoreFeedRepository(fileStorage, BUCKET);
+        service = new StoreSupplierFeedService(storesRepository, supplierProviderFactory, storeFeedRepository,
+                storeInventoryProvider, storeInventoryRefresh);
+    }
+
+    private void lastImportStored(byte[] data) {
+        when(fileStorage.findLastModified(BUCKET, HASH_KEY)).thenReturn(Optional.of(STORED_AT));
+        when(fileStorage.findLastModified(BUCKET, FEED_KEY)).thenReturn(Optional.of(STORED_AT));
+        when(fileStorage.getBytes(BUCKET, HASH_KEY)).thenReturn(FeedHash.of(data, "csv").getBytes(StandardCharsets.UTF_8));
+    }
 
     private Store storeWithId(String id) {
         Store store = new Store();
@@ -59,7 +85,86 @@ class StoreSupplierFeedServiceTest {
         service.loadStoreFeed("store-1", "Wortmann");
 
         // then
-        verify(storeFeedRepository).store("store-1", "Wortmann", data, "csv");
+        verify(fileStorage).put(BUCKET, FEED_KEY, data);
+    }
+
+    private void supplierReturns(String storeId, byte[] data) {
+        Store store = storeWithId(storeId);
+        SupplierProvider supplier = () -> Optional.of(new FeedData(data, "csv"));
+        when(storesRepository.findById(storeId)).thenReturn(store);
+        when(supplierProviderFactory.get(store, "Wortmann")).thenReturn(supplier);
+    }
+
+    @Test
+    void unchangedFeedOnlyKeepsARecentSnapshot() throws ResourceDownloadException {
+        // given
+        byte[] data = "rows".getBytes();
+        supplierReturns("store-1", data);
+        lastImportStored(data);
+        when(storeInventoryProvider.keepIfRecent("store-1")).thenReturn(true);
+
+        // when
+        service.loadStoreFeed("store-1", "Wortmann");
+
+        // then
+        verify(storeInventoryProvider).keepIfRecent("store-1");
+        verify(storeInventoryRefresh, never()).request(anyString());
+    }
+
+    @Test
+    void unchangedFeedWithAnOldOrMissingSnapshotAsksForARebuild() throws ResourceDownloadException {
+        // given
+        byte[] data = "rows".getBytes();
+        supplierReturns("store-1", data);
+        lastImportStored(data);
+        when(storeInventoryProvider.keepIfRecent("store-1")).thenReturn(false);
+
+        // when
+        service.loadStoreFeed("store-1", "Wortmann");
+
+        // then
+        verify(storeInventoryRefresh).request("store-1");
+    }
+
+    @Test
+    void changedFeedAsksForARebuildWithoutCheckingTheSnapshot() throws ResourceDownloadException {
+        // given
+        byte[] data = "new rows".getBytes();
+        supplierReturns("store-1", data);
+        lastImportStored("rows".getBytes());
+
+        // when
+        service.loadStoreFeed("store-1", "Wortmann");
+
+        // then
+        verify(storeInventoryRefresh).request("store-1");
+        verify(storeInventoryProvider, never()).keepIfRecent(anyString());
+    }
+
+    @Test
+    void requestThatCannotBeSentLeavesTheHashUnwritten() {
+        // given
+        supplierReturns("store-1", "rows".getBytes());
+        doThrow(new IllegalStateException("queue unavailable")).when(storeInventoryRefresh).request("store-1");
+
+        // when / then
+        assertThrows(IllegalStateException.class, () -> service.loadStoreFeed("store-1", "Wortmann"));
+        verify(fileStorage, never()).put(eq(BUCKET), eq(HASH_KEY), any(byte[].class));
+    }
+
+    @Test
+    void supplierWithoutAFeedLeavesTheInventoryAlone() throws ResourceDownloadException {
+        // given
+        Store store = storeWithId("store-1");
+        SupplierProvider supplier = Optional::empty;
+        when(storesRepository.findById("store-1")).thenReturn(store);
+        when(supplierProviderFactory.get(store, "Wortmann")).thenReturn(supplier);
+
+        // when
+        service.loadStoreFeed("store-1", "Wortmann");
+
+        // then
+        verifyNoInteractions(storeInventoryProvider, storeInventoryRefresh);
     }
 
     @Test
@@ -71,7 +176,7 @@ class StoreSupplierFeedServiceTest {
         assertThrows(SupplierFeedTargetMissingException.class,
                 () -> service.loadStoreFeed("missing", "Wortmann"));
         verifyNoInteractions(supplierProviderFactory);
-        verify(storeFeedRepository, never()).store(anyString(), anyString(), any(byte[].class), anyString());
+        verifyNoInteractions(fileStorage);
     }
 
     @Test
@@ -84,7 +189,7 @@ class StoreSupplierFeedServiceTest {
         // when / then
         assertThrows(SupplierFeedTargetMissingException.class,
                 () -> service.loadStoreFeed("store-1", "Wortmann"));
-        verify(storeFeedRepository, never()).store(anyString(), anyString(), any(byte[].class), anyString());
+        verifyNoInteractions(fileStorage);
     }
 
     @Test
@@ -99,7 +204,7 @@ class StoreSupplierFeedServiceTest {
         service.loadStoreFeed("store-1", "Wortmann");
 
         // then
-        verify(storeFeedRepository, never()).store(anyString(), anyString(), any(byte[].class), anyString());
+        verifyNoInteractions(fileStorage);
     }
 
     @Test
@@ -116,7 +221,7 @@ class StoreSupplierFeedServiceTest {
         assertThrows(SupplierConfigurationNotReadyException.class,
                 () -> service.loadStoreFeed("store-1", "Wortmann"));
         verify(supplierProviderFactory, never()).get(any(), anyString());
-        verify(storeFeedRepository, never()).store(anyString(), anyString(), any(byte[].class), anyString());
+        verifyNoInteractions(fileStorage);
     }
 
     @Test
@@ -136,7 +241,7 @@ class StoreSupplierFeedServiceTest {
         service.loadStoreFeed("store-1", "Wortmann");
 
         // then
-        verify(storeFeedRepository).store("store-1", "Wortmann", data, "csv");
+        verify(fileStorage).put(BUCKET, FEED_KEY, data);
     }
 
     @Test
@@ -156,7 +261,7 @@ class StoreSupplierFeedServiceTest {
 
         // then
         verify(supplierProviderFactory, never()).loadConfiguration(any(), anyString());
-        verify(storeFeedRepository).store("store-1", "Wortmann", data, "csv");
+        verify(fileStorage).put(BUCKET, FEED_KEY, data);
     }
 
     @Test
@@ -171,7 +276,7 @@ class StoreSupplierFeedServiceTest {
         assertThrows(SupplierFeedTargetMissingException.class,
                 () -> service.loadStoreFeed("store-1", "Wortmann"));
         verify(supplierProviderFactory, never()).loadConfiguration(any(), anyString());
-        verify(storeFeedRepository, never()).store(anyString(), anyString(), any(byte[].class), anyString());
+        verifyNoInteractions(fileStorage);
     }
 
     @Test
@@ -190,6 +295,6 @@ class StoreSupplierFeedServiceTest {
         service.loadStoreFeed("store-1", "Stub-k7f3a9c2");
 
         // then
-        verify(storeFeedRepository).store("store-1", "Stub-k7f3a9c2", "rows".getBytes(), "csv");
+        verify(fileStorage).put(BUCKET, "store-1/supplier-feeds/stub-k7f3a9c2-feed.csv", "rows".getBytes());
     }
 }

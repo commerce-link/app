@@ -1,6 +1,7 @@
 package pl.commercelink.inventory.supplier;
 
 import org.junit.jupiter.api.Test;
+import pl.commercelink.inventory.supplier.api.FeedData;
 import pl.commercelink.starter.storage.FileStorage;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
@@ -45,6 +46,35 @@ class StoreFeedRepositoryTest {
 
         // then
         verify(fileStorage).put("commercelink-stores", "Oh4D/supplier-feeds/action-feed.xml", data);
+    }
+
+    @Test
+    void hashIsKeptNextToTheFeedUnderItsPrefix() {
+        // given
+        FeedData feed = new FeedData("rows".getBytes(), "csv");
+
+        // when
+        repository.hashedFeed("oh4d5y15it", "Acme", "csv").storeIfChanged(feed, () -> {
+        });
+
+        // then
+        verify(fileStorage).findLastModified("commercelink-stores", "oh4d5y15it/supplier-feeds/acme-feed.sha256");
+        verify(fileStorage).put("commercelink-stores", "oh4d5y15it/supplier-feeds/acme-feed.csv", feed.data());
+        verify(fileStorage).put("commercelink-stores", "oh4d5y15it/supplier-feeds/acme-feed.sha256",
+                FeedHash.of(feed.data(), "csv").getBytes());
+    }
+
+    @Test
+    void lastModifiedIsTheLaterOfTheFeedAndItsHash() {
+        // given
+        LocalDateTime stored = LocalDateTime.of(2026, 11, 14, 2, 0);
+        LocalDateTime checked = LocalDateTime.of(2026, 11, 16, 2, 0);
+        when(fileStorage.getAllObjectLastModified("commercelink-stores", "oh4d5y15it/supplier-feeds/")).thenReturn(Map.of(
+                "oh4d5y15it/supplier-feeds/acme-feed.csv", stored,
+                "oh4d5y15it/supplier-feeds/acme-feed.sha256", checked));
+
+        // when / then
+        assertEquals(Map.of("acme", checked), repository.feedLastModifiedByIdentity("oh4d5y15it"));
     }
 
     @Test

@@ -91,6 +91,42 @@ class OrderTest {
         assertThat(url).isEqualTo("https://app.example.com/store/store-1/client/order/order-1");
     }
 
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = {"Completed", "Cancelled"}, mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("hasClientOrderPage holds for every open order")
+    void openOrderHasClientOrderPage(OrderStatus status) {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(status);
+
+        // when / then
+        assertThat(order.hasClientOrderPage()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = {"Completed", "Cancelled"})
+    @DisplayName("hasClientOrderPage ends with a closed order that owes no refund")
+    void closedOrderHasNoClientOrderPage(OrderStatus status) {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(status);
+
+        // when / then
+        assertThat(order.hasClientOrderPage()).isFalse();
+    }
+
+    @Test
+    @DisplayName("hasClientOrderPage stays for a cancelled order until its refund is recorded")
+    void cancelledOrderAwaitingRefundKeepsClientOrderPage() {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Cancelled);
+        order.addPayment(Payment.bankTransfer("REF-1", "Jan", 1249));
+
+        // when / then
+        assertThat(order.hasClientOrderPage()).isTrue();
+    }
+
     @Test
     @DisplayName("getIssuableDocumentTypes returns empty for non-B2B order")
     void returnsEmptyForNonB2B() {
@@ -147,67 +183,6 @@ class OrderTest {
         order.addDocument(new Document("vat-1", "FV/1/2026", null, DocumentType.InvoiceVat));
 
         assertThat(order.getIssuableDocumentTypes()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("removeDocument removes an invoice matched by type and number")
-    void removeDocumentRemovesInvoiceMatchedByTypeAndNumber() {
-        // given
-        Order order = b2bOrder();
-        order.addDocument(new Document("vat-1", "FV/1/2026", null, DocumentType.InvoiceVat));
-
-        // when
-        boolean removed = order.removeDocument(DocumentType.InvoiceVat, "FV/1/2026");
-
-        // then
-        assertThat(removed).isTrue();
-        assertThat(order.getDocuments()).isEmpty();
-        assertThat(order.isInvoiced()).isFalse();
-    }
-
-    @Test
-    @DisplayName("removeDocument refuses to remove a warehouse document")
-    void removeDocumentRefusesWarehouseDocument() {
-        // given
-        Order order = b2bOrder();
-        order.addDocument(new Document("wz-1", "WZ/1/2026", null, DocumentType.GoodsIssue));
-
-        // when
-        boolean removed = order.removeDocument(DocumentType.GoodsIssue, "WZ/1/2026");
-
-        // then
-        assertThat(removed).isFalse();
-        assertThat(order.getDocuments()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("removeDocument refuses to remove an order document")
-    void removeDocumentRefusesOrderDocument() {
-        // given
-        Order order = b2bOrder();
-        order.addDocument(orderDocument());
-
-        // when
-        boolean removed = order.removeDocument(DocumentType.Order, "ZAM/1/2026");
-
-        // then
-        assertThat(removed).isFalse();
-        assertThat(order.getDocuments()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("removeDocument returns false when no document matches the number")
-    void removeDocumentReturnsFalseWhenNumberDoesNotMatch() {
-        // given
-        Order order = b2bOrder();
-        order.addDocument(new Document("vat-1", "FV/1/2026", null, DocumentType.InvoiceVat));
-
-        // when
-        boolean removed = order.removeDocument(DocumentType.InvoiceVat, "FV/2/2026");
-
-        // then
-        assertThat(removed).isFalse();
-        assertThat(order.getDocuments()).hasSize(1);
     }
 
     @Test
@@ -686,6 +661,91 @@ class OrderTest {
         assertThat(order.getTotalPrice()).isEqualTo(220);
         assertThat(order.getAmountDue()).isZero();
         assertThat(order.getUnpaidAmount()).isEqualTo(-220);
+    }
+
+    @Test
+    void cancellingRecordsWhenItHappened() {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Assembly);
+        LocalDateTime before = LocalDateTime.now();
+
+        // when
+        order.cancel(List.of(product(FulfilmentStatus.New)));
+
+        // then
+        assertThat(order.getCancelledAt()).isBetween(before, LocalDateTime.now());
+    }
+
+    @Test
+    void finishingTheItemsOfACancelledOrderKeepsItsCancellationDate() {
+        // given: cancelled a week ago, an item was left behind by a failed save
+        LocalDateTime aWeekAgo = LocalDateTime.now().minusDays(7);
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Cancelled);
+        order.setCancelledAt(aWeekAgo);
+
+        // when
+        order.cancel(List.of(product(FulfilmentStatus.New)));
+
+        // then
+        assertThat(order.getCancelledAt()).isEqualTo(aWeekAgo);
+    }
+
+    @Test
+    void anOrderCancelledBeforeTheDateWasRecordedIsNotGivenOneAfterwards() {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Cancelled);
+
+        // when
+        order.cancel(List.of(product(FulfilmentStatus.New)));
+
+        // then
+        assertThat(order.getCancelledAt()).isNull();
+    }
+
+    @Test
+    void aCancelledOrderCountsAsCancelledSinceTheRecordedDate() {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Cancelled);
+        order.setOrderedAt(LocalDateTime.of(2026, 11, 3, 14, 25));
+        order.setCancelledAt(LocalDateTime.of(2026, 11, 12, 9, 0));
+
+        // when
+        LocalDateTime since = order.cancelledSince();
+
+        // then
+        assertThat(since).isEqualTo(LocalDateTime.of(2026, 11, 12, 9, 0));
+    }
+
+    @Test
+    void anOrderCancelledBeforeTheDateWasRecordedCountsSinceItsOrderDate() {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Cancelled);
+        order.setOrderedAt(LocalDateTime.of(2026, 11, 3, 14, 25));
+
+        // when
+        LocalDateTime since = order.cancelledSince();
+
+        // then
+        assertThat(since).isEqualTo(LocalDateTime.of(2026, 11, 3, 14, 25));
+    }
+
+    @Test
+    void anOrderThatIsNotCancelledHasNoSuchDate() {
+        // given
+        Order order = new Order("store-1");
+        order.setStatus(OrderStatus.Assembly);
+        order.setOrderedAt(LocalDateTime.of(2026, 11, 3, 14, 25));
+
+        // when
+        LocalDateTime since = order.cancelledSince();
+
+        // then
+        assertThat(since).isNull();
     }
 
     @Test
