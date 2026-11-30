@@ -1,13 +1,16 @@
 package pl.commercelink.products;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
 import pl.commercelink.inventory.InventoryKey;
 import pl.commercelink.pim.ScopedPimCatalog;
+import pl.commercelink.pim.api.PimCatalog;
 import pl.commercelink.pim.api.PimEntry;
 import pl.commercelink.taxonomy.Taxonomy;
 import pl.commercelink.taxonomy.TaxonomyCache;
 import pl.commercelink.taxonomy.TaxonomyRepository;
 
+import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +32,10 @@ class ProductDataResolverTest {
 
     private ProductDataResolver resolver(PimEntry... entries) {
         return new ProductDataResolver(ScopedPimCatalog.of(entries), taxonomy);
+    }
+
+    private ProductDataResolver skippingResolver(PimEntry... entries) {
+        return new ProductDataResolver(ScopedPimCatalog.of(entries), taxonomy, true);
     }
 
     @Test
@@ -335,10 +342,10 @@ class ProductDataResolverTest {
     }
 
     @Test
-    void unapprovedGlobalEntryIsSkippedAndTheTaxonomyAnswers() {
+    void unapprovedGlobalEntryIsSkippedAndTheTaxonomyAnswersWhenSkippingIsSwitchedOn() {
         // given
         taxonomy.add(record(EAN));
-        ProductDataResolver resolver = resolver(unapproved(globalEntry("g1", EAN, "M-1", "GPU")));
+        ProductDataResolver resolver = skippingResolver(unapproved(globalEntry("g1", EAN, "M-1", "GPU")));
         InventoryKey group = InventoryKey.fromPimIdAndEan("g1", EAN);
 
         // when
@@ -356,9 +363,9 @@ class ProductDataResolverTest {
     }
 
     @Test
-    void unapprovedGlobalEntryWithoutATaxonomyRecordGivesNothing() {
+    void unapprovedGlobalEntryWithoutATaxonomyRecordGivesNothingWhenSkippingIsSwitchedOn() {
         // given
-        ProductDataResolver resolver = resolver(unapproved(globalEntry("g1", EAN, "M-1", "GPU")));
+        ProductDataResolver resolver = skippingResolver(unapproved(globalEntry("g1", EAN, "M-1", "GPU")));
 
         // when
         Optional<ProductData> byEan = resolver.ofEan(STORE_ID, EAN);
@@ -372,11 +379,10 @@ class ProductDataResolverTest {
     }
 
     @Test
-    void unapprovedGlobalEntryAnswersBeforeTheTaxonomyWhenSkippingIsSwitchedOff() {
+    void unapprovedGlobalEntryAnswersBeforeTheTaxonomyByDefault() {
         // given
         taxonomy.add(record(EAN));
-        ProductDataResolver resolver = new ProductDataResolver(
-                ScopedPimCatalog.of(unapproved(globalEntry("g1", EAN, "M-1", "GPU"))), taxonomy, false);
+        ProductDataResolver resolver = resolver(unapproved(globalEntry("g1", EAN, "M-1", "GPU")));
         InventoryKey group = InventoryKey.fromPimIdAndEan("g1", EAN);
 
         // when
@@ -391,6 +397,33 @@ class ProductDataResolverTest {
         assertThat(byGroup).contains(fromPim);
         assertThat(byGroups).extracting(ResolvedProduct::data).containsExactly(fromPim);
         assertThat(byPimId).contains(fromPim);
+    }
+
+    @Test
+    void unapprovedGlobalEntryAnswersBeforeTheTaxonomyWhenSkippingIsSwitchedOff() {
+        // given
+        taxonomy.add(record(EAN));
+        ProductDataResolver resolver = new ProductDataResolver(
+                ScopedPimCatalog.of(unapproved(globalEntry("g1", EAN, "M-1", "GPU"))), taxonomy, false);
+
+        // when
+        Optional<ProductData> product = resolver.ofEan(STORE_ID, EAN);
+
+        // then
+        assertThat(product).map(ProductData::name).contains("Global g1");
+    }
+
+    @Test
+    void springTakesUnapprovedGlobalEntriesUnlessTheSwitchIsSet() throws NoSuchMethodException {
+        // given
+        Constructor<ProductDataResolver> autowired = ProductDataResolver.class.getConstructor(
+                PimCatalog.class, TaxonomyCache.class, boolean.class);
+
+        // when
+        Value skipSwitch = autowired.getParameters()[2].getAnnotation(Value.class);
+
+        // then
+        assertThat(skipSwitch.value()).isEqualTo("${product-data.skip-unapproved-global-entries:false}");
     }
 
     @Test
@@ -414,7 +447,7 @@ class ProductDataResolverTest {
     void storeEntryIsNeverSkippedForBeingUnapproved() {
         // given
         taxonomy.add(record(EAN));
-        ProductDataResolver resolver = resolver(globalEntry("g1", EAN, "M-1", "GPU"),
+        ProductDataResolver resolver = skippingResolver(globalEntry("g1", EAN, "M-1", "GPU"),
                 unapproved(storeEntry("s1-1", STORE_ID, EAN, "M-1", "GPU")));
 
         // when

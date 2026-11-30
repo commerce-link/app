@@ -22,12 +22,12 @@ public class ProductDataResolver {
     private final boolean skipUnapprovedGlobalEntries;
 
     public ProductDataResolver(PimCatalog pimCatalog, TaxonomyCache taxonomyCache) {
-        this(pimCatalog, taxonomyCache, true);
+        this(pimCatalog, taxonomyCache, false);
     }
 
     @Autowired
     public ProductDataResolver(PimCatalog pimCatalog, TaxonomyCache taxonomyCache,
-                               @Value("${product-data.skip-unapproved-global-entries:true}") boolean skipUnapprovedGlobalEntries) {
+                               @Value("${product-data.skip-unapproved-global-entries:false}") boolean skipUnapprovedGlobalEntries) {
         this.pimCatalog = pimCatalog;
         this.taxonomyCache = taxonomyCache;
         this.skipUnapprovedGlobalEntries = skipUnapprovedGlobalEntries;
@@ -81,9 +81,10 @@ public class ProductDataResolver {
                 .or(() -> fromTaxonomy);
     }
 
-    // Client decision (pending): a global entry nobody has reviewed in the PIM is not trusted, and the taxonomy answers
-    // as if the entry were not there. A store's own entry is never skipped: the PIM marks it reviewed when the store
-    // creates it, so for those entries the flag says nothing about the data.
+    // A global entry nobody has reviewed in the PIM is read like any other by default, as before this resolver.
+    // Setting product-data.skip-unapproved-global-entries=true is the emergency switch: such an entry is then skipped
+    // and the taxonomy answers as if it were not there. A store's own entry is never skipped: the PIM marks it reviewed
+    // when the store creates it, so for those entries the flag says nothing about the data.
     private boolean trusted(PimEntry entry) {
         return !skipUnapprovedGlobalEntries || !entry.global() || entry.approved();
     }
