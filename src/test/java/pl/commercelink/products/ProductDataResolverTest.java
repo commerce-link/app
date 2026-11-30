@@ -55,7 +55,7 @@ class ProductDataResolverTest {
         Optional<ProductData> product = resolver.ofEan(STORE_ID, EAN);
 
         // then
-        assertThat(product).contains(new ProductData("Global g1", "Brand", "GPU", null, EAN, "M-1", 1000, 1200));
+        assertThat(product).contains(new ProductData("Global g1", "Brand", "Dyski SSD", "pim-ssd", EAN, "M-1", 1000, 1200));
     }
 
     @Test
@@ -86,9 +86,23 @@ class ProductDataResolverTest {
     }
 
     @Test
-    void categoryOfThePimEntryWithoutAnIdDoesNotTakeTheIdOfTheTaxonomy() {
+    void categoryOfThePimEntryWithoutAnIdGivesWayToTheTaxonomyCategoryWithItsId() {
         // given
         taxonomy.add(record(EAN));
+        ProductDataResolver resolver = resolver(entryWithCategory("g1", EAN, "Karty graficzne", null));
+
+        // when
+        Optional<ProductData> product = resolver.ofEan(STORE_ID, EAN);
+
+        // then
+        assertThat(product).map(ProductData::category).contains("Dyski SSD");
+        assertThat(product).map(ProductData::categoryId).contains("pim-ssd");
+    }
+
+    @Test
+    void categoryOfThePimEntryWithoutAnIdStaysWhenTheTaxonomyHasNoIdEither() {
+        // given
+        taxonomy.add(new Taxonomy(EAN, "M-1", "Samsung", "Taxonomy name", "Dyski SSD", 1, 9, 60, null, null));
         ProductDataResolver resolver = resolver(entryWithCategory("g1", EAN, "Karty graficzne", null));
 
         // when
@@ -372,7 +386,7 @@ class ProductDataResolverTest {
         Optional<ProductData> byPimId = resolver.ofPimId(STORE_ID, "g1");
 
         // then
-        ProductData fromPim = new ProductData("Global g1", "Brand", "GPU", null, EAN, "M-1", 1000, 1200);
+        ProductData fromPim = new ProductData("Global g1", "Brand", "Dyski SSD", "pim-ssd", EAN, "M-1", 1000, 1200);
         assertThat(byEan).contains(fromPim);
         assertThat(byGroup).contains(fromPim);
         assertThat(byGroups).extracting(ResolvedProduct::data).containsExactly(fromPim);

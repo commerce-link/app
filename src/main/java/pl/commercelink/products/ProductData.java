@@ -18,9 +18,13 @@ public record ProductData(String name, String brand, String category, String cat
         mfn = unifyMfn(StringUtils.trimToNull(mfn));
     }
 
-    // the category id names the category, so both come from the same source
+    // The category id names the category, so both come from the same source. A category without an id gives way to a
+    // fallback category with one: catalogs pick products by the id, so the product would otherwise fall out of them.
     public ProductData orElse(ProductData fallback) {
-        boolean ownCategory = StringUtils.isNotBlank(category);
+        boolean fallbackCategoryWithId = StringUtils.isNotBlank(fallback.category)
+                && StringUtils.isNotBlank(fallback.categoryId);
+        boolean ownCategory = StringUtils.isNotBlank(category)
+                && (StringUtils.isNotBlank(categoryId) || !fallbackCategoryWithId);
         return new ProductData(
                 StringUtils.isNotBlank(name) ? name : fallback.name,
                 StringUtils.isNotBlank(brand) ? brand : fallback.brand,

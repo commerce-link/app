@@ -81,6 +81,26 @@ class InventoryViewProductDataTest {
     }
 
     @Test
+    void listingFilesARowWhosePimCategoryHasNoIdUnderTheCategoryOfTheTaxonomy() {
+        // given
+        taxonomy.add(record(CPU_EAN, "Taxonomy name", "989"));
+        PimEntry categoryWithoutId = new PimEntry("g1", ScopedPimCatalog.identifiers(CPU_EAN, null), "Brand",
+                "Global g1", "Procesory", null, true, null, null, null);
+        InventoryView view = view(STORE_ID, new ProductDataResolver(ScopedPimCatalog.of(categoryWithoutId), taxonomy),
+                group(CPU_EAN));
+
+        // when
+        Map<String, Collection<MatchedInventory>> listing = view.findAllByProductCategoryIds(List.of("989"));
+
+        // then
+        assertThat(listing.get("989")).singleElement().satisfies(row -> {
+            assertThat(row.getProductData().name()).isEqualTo("Global g1");
+            assertThat(row.getProductData().category()).isEqualTo("Category 989");
+            assertThat(row.getProductData().categoryId()).isEqualTo("989");
+        });
+    }
+
+    @Test
     void listedRowStillCarriesItsTaxonomyRecord() {
         // given
         taxonomy.add(record(CPU_EAN, "Taxonomy name", "989"));
