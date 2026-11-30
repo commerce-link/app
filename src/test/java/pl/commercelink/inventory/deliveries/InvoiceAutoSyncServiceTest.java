@@ -67,7 +67,6 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
         InvoiceSyncPreview preview = preview(50.0);
         when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview);
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(true);
         when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
 
         // when
@@ -79,7 +78,7 @@ class InvoiceAutoSyncServiceTest {
         assertThat(result.unchanged()).isZero();
         assertThat(result.continueAfter()).isNull();
         InOrder order = inOrder(invoiceLinkingService, invoiceSyncService);
-        order.verify(invoiceLinkingService).linkUnlessInvoiced(STORE, "11111111-aaaa", invoice);
+        order.verify(invoiceLinkingService).linkInvoice(STORE, "11111111-aaaa", invoice);
         order.verify(invoiceSyncService).apply(STORE, preview);
     }
 
@@ -92,7 +91,6 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
         InvoiceSyncPreview preview = preview(50.0);
         when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview);
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(true);
         when(invoiceSyncService.apply(STORE, preview)).thenReturn(false);
 
         // when
@@ -112,7 +110,6 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/2", InvoiceDirection.Purchase)).thenReturn(List.of(approvedInvoice("inv-2"), awaiting));
         InvoiceSyncPreview preview = preview(50.0);
         when(previewBuilder.build(STORE, "22222222-bbbb", "inv-3")).thenReturn(preview);
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "22222222-bbbb", awaiting)).thenReturn(true);
         when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
 
         // when
@@ -141,6 +138,41 @@ class InvoiceAutoSyncServiceTest {
     }
 
     @Test
+    void partPaymentOnTheDeliveryLeavesItForTheOperator() {
+        // given
+        Delivery paidInPart = delivery("11111111-aaaa", "ZK/1", DAY);
+        paidInPart.setTotalCost(100.0);
+        paidInPart.addPayment(Payment.outgoingBankTransfer("FV/0", null, 23.0));
+        Delivery alsoPaidInPart = delivery("22222222-bbbb", "ZK/2", DAY.plusHours(1));
+        alsoPaidInPart.setTotalCost(100.0);
+        alsoPaidInPart.addPayment(Payment.outgoingBankTransfer("FV/0", null, 23.0));
+        backlogWithTimeToSpare(paidInPart, alsoPaidInPart);
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(paidInvoice("inv-1")));
+        when(provider.fetchInvoicesByOrderId("ZK/2", InvoiceDirection.Purchase)).thenReturn(List.of(invoice("inv-2")));
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.needsReview()).isEqualTo(2);
+        verifyNoInteractions(previewBuilder, invoiceLinkingService, invoiceSyncService);
+    }
+
+    @Test
+    void invoicePaidInPartLeavesTheDeliveryForTheOperator() {
+        // given
+        backlogWithTimeToSpare(delivery("11111111-aaaa", "ZK/1", DAY));
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoicePaidInPart("inv-1")));
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.needsReview()).isEqualTo(1);
+        verifyNoInteractions(previewBuilder, invoiceLinkingService, invoiceSyncService);
+    }
+
+    @Test
     void deliveryWithoutAPaymentIsSyncedWithAPaidInvoice() {
         // given
         Delivery unpaidDelivery = delivery("11111111-aaaa", "ZK/1", DAY);
@@ -149,7 +181,6 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
         InvoiceSyncPreview preview = preview(50.0);
         when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview);
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(true);
         when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
 
         // when
@@ -170,7 +201,6 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
         InvoiceSyncPreview preview = preview(50.0);
         when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview);
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(true);
         when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
 
         // when
@@ -233,23 +263,6 @@ class InvoiceAutoSyncServiceTest {
     }
 
     @Test
-    void invoiceLinkedMeanwhileIsNotSyncedByTheRun() {
-        // given
-        backlogWithTimeToSpare(delivery("11111111-aaaa", "ZK/1", DAY));
-        Invoice invoice = invoice("inv-1");
-        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
-        when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview(50.0));
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(false);
-
-        // when
-        InvoiceAutoSyncResult result = service.run(STORE, null);
-
-        // then
-        assertThat(result.needsReview()).isEqualTo(1);
-        verifyNoInteractions(invoiceSyncService);
-    }
-
-    @Test
     void failureOfOneDeliveryDoesNotStopTheOthers() {
         // given
         Delivery broken = delivery("11111111-aaaa", "ZK/1", DAY);
@@ -260,7 +273,6 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/2", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
         InvoiceSyncPreview preview = preview(50.0);
         when(previewBuilder.build(STORE, "22222222-bbbb", "inv-2")).thenReturn(preview);
-        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "22222222-bbbb", invoice)).thenReturn(true);
         when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
 
         // when
@@ -348,6 +360,10 @@ class InvoiceAutoSyncServiceTest {
 
     private static Invoice approvedInvoice(String id) {
         return new Invoice(id, "FV/" + id, null, Price.fromNet(100.0), null, "PLN", 1.0, false, null, List.of(), null, null, false, true);
+    }
+
+    private static Invoice invoicePaidInPart(String id) {
+        return new Invoice(id, "FV/" + id, null, Price.fromNet(100.0), null, "PLN", 1.0, false, null, List.of(), null, null, true, false);
     }
 
     private static Invoice paidInvoice(String id) {

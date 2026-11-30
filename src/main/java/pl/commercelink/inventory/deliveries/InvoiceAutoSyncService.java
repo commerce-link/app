@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * Does for every received delivery without a purchase invoice what the operator does on its page: "Połącz" by the
  * supplier's order number, "Synchronizuj", save. Unlike the operator it takes only the invoices still awaiting
- * approval. Only a perfect match ({@link InvoiceAutoMatch}) is saved; any other delivery is left exactly as it was,
+ * approval. Only a perfect match ({@link InvoiceSyncPreview#isPerfectMatch()}) is saved; any other delivery is left exactly as it was,
  * not even linked.
  */
 @Slf4j
@@ -133,18 +133,28 @@ public class InvoiceAutoSyncService {
             return Outcome.SEVERAL_INVOICES;
         }
         Invoice invoice = invoices.get(0);
-        if (!InvoiceAutoMatch.paymentsAllowSync(invoice, delivery)) {
+        if (!paymentsAllowSync(invoice, delivery)) {
             return Outcome.NEEDS_REVIEW;
         }
         InvoiceSyncPreview preview = previewBuilder.build(storeId, delivery.getDeliveryId(), invoice.id());
-        if (preview == null || !InvoiceAutoMatch.isPerfect(preview)) {
+        if (preview == null || !preview.isPerfectMatch()) {
             return Outcome.NEEDS_REVIEW;
         }
-        if (!invoiceLinkingService.linkUnlessInvoiced(storeId, delivery.getDeliveryId(), invoice)) {
-            return Outcome.NEEDS_REVIEW;
-        }
+        invoiceLinkingService.linkInvoice(storeId, delivery.getDeliveryId(), invoice);
         boolean invoiceApproved = invoiceSyncService.apply(storeId, preview);
         return invoiceApproved ? Outcome.SYNCED : Outcome.SYNCED_INVOICE_NOT_APPROVED;
+    }
+
+    /**
+     * The invoicing system decides for a delivery without a payment: a paid invoice gets it one with the sync
+     * (owner's rule, 2026-11-30). A payment the delivery already holds is never changed by the run, so it has to
+     * agree with the invoice (paid in full on both sides); a part payment on either side is the operator's to settle.
+     */
+    private static boolean paymentsAllowSync(Invoice invoice, Delivery delivery) {
+        if (delivery.getPayments().isEmpty()) {
+            return invoice.paid() || invoice.unpaid();
+        }
+        return invoice.paid() && delivery.isFullyPaid();
     }
 
     private static List<Invoice> invoicesAwaitingApproval(InvoicingProvider provider, String orderNumber) {
