@@ -115,8 +115,10 @@ public class InvoiceAutoSyncService {
                 remaining > 0 ? lastChecked : null);
     }
 
-    private Outcome linkAndSync(String storeId, InvoicingProvider provider, Delivery delivery) {
-        if (delivery.isAwaitingApproval()) {
+    private Outcome linkAndSync(String storeId, InvoicingProvider provider, Delivery listed) {
+        // the backlog comes from the list index, which carries neither the payments nor the provisional-number flag
+        Delivery delivery = deliveriesRepository.findById(storeId, listed.getDeliveryId());
+        if (delivery == null || delivery.isAwaitingApproval()) {
             return Outcome.NEEDS_REVIEW;
         }
         // a provisional number is the app's placeholder, not the one the supplier puts on the invoice

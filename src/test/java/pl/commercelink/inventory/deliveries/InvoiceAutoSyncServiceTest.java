@@ -20,9 +20,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -138,6 +140,41 @@ class InvoiceAutoSyncServiceTest {
         // then
         assertThat(result.needsReview()).isEqualTo(2);
         verifyNoInteractions(previewBuilder, invoiceLinkingService, invoiceSyncService);
+    }
+
+    @Test
+    void paidDeliveryWithAPaidInvoiceIsSynced() {
+        // given
+        Delivery paidDelivery = delivery("11111111-aaaa", "ZK/1", DAY);
+        paidDelivery.setTotalCost(100.0);
+        paidDelivery.addPayment(Payment.outgoingBankTransfer("FV/0", null, paidDelivery.getTotalCostGross()));
+        backlogWithTimeToSpare(paidDelivery);
+        Invoice invoice = paidInvoice("inv-1");
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
+        InvoiceSyncPreview preview = preview(50.0);
+        when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview);
+        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(true);
+        when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.synced()).containsExactly(paidDelivery.getShortenedDeliveryId());
+    }
+
+    @Test
+    void deliveryDeletedMeanwhileIsLeftAlone() {
+        // given
+        backlogWithTimeToSpare(delivery("11111111-aaaa", "ZK/1", DAY));
+        when(deliveriesRepository.findById(STORE, "11111111-aaaa")).thenReturn(null);
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.needsReview()).isEqualTo(1);
+        verifyNoInteractions(provider, previewBuilder, invoiceLinkingService, invoiceSyncService);
     }
 
     @Test
@@ -270,7 +307,15 @@ class InvoiceAutoSyncServiceTest {
     private void backlog(Delivery... deliveries) {
         when(storesRepository.findById(STORE)).thenReturn(store);
         when(invoicingProviderFactory.get(store)).thenReturn(provider);
-        when(deliveriesRepository.findToSettle(STORE)).thenReturn(List.of(deliveries));
+        when(deliveriesRepository.findToSettle(STORE)).thenReturn(Stream.of(deliveries).map(InvoiceAutoSyncServiceTest::asListed).toList());
+        for (Delivery delivery : deliveries) {
+            lenient().when(deliveriesRepository.findById(STORE, delivery.getDeliveryId())).thenReturn(delivery);
+        }
+    }
+
+    /** What the list index gives: no payments and no provisional-number flag. */
+    private static Delivery asListed(Delivery delivery) {
+        return delivery(delivery.getDeliveryId(), delivery.getExternalDeliveryId(), delivery.getReceivedAt());
     }
 
     private static Delivery delivery(String id, String orderNumber, LocalDateTime receivedAt) {
