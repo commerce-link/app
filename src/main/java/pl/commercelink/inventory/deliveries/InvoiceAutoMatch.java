@@ -24,11 +24,15 @@ public final class InvoiceAutoMatch {
     }
 
     /**
-     * The run changes no payment, so both sides have to agree already: paid in full on both, or no payment on either.
-     * A part payment on one side is the operator's to settle.
+     * The invoicing system decides for a delivery without a payment: a paid invoice gets it one with the sync
+     * (owner's rule, 2026-11-30). A payment the delivery already holds is never changed by the run, so it has to
+     * agree with the invoice (paid in full on both sides); a part payment on either side is the operator's to settle.
      */
-    public static boolean paymentsAgree(Invoice invoice, Delivery delivery) {
-        return invoice.paid() ? delivery.isFullyPaid() : invoice.unpaid() && delivery.getPayments().isEmpty();
+    public static boolean paymentsAllowSync(Invoice invoice, Delivery delivery) {
+        if (delivery.getPayments().isEmpty()) {
+            return invoice.paid() || invoice.unpaid();
+        }
+        return invoice.paid() && delivery.isFullyPaid();
     }
 
     private static boolean matchesOrIsAbsent(MatchState extraCost) {

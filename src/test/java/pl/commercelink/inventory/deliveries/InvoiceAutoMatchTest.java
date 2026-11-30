@@ -14,19 +14,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class InvoiceAutoMatchTest {
 
     @Test
-    void paymentsAgreeWhenBothSidesArePaidInFullOrNeitherHoldsAPayment() {
+    void deliveryWithoutAPaymentFollowsAPaidOrUnpaidInvoiceAndAPaidOneNeedsAPaidInvoice() {
         // given
         Delivery unpaid = delivery();
         Delivery paid = delivery();
         paid.addPayment(Payment.outgoingBankTransfer("FV/1", null, 123.0));
 
         // when / then
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(false, false), unpaid)).isTrue();
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(true, false), paid)).isTrue();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(false, false), unpaid)).isTrue();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(true, false), unpaid)).isTrue();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(true, false), paid)).isTrue();
     }
 
     @Test
-    void paymentsDisagreeWhenOnlyOneSideIsPaidOrEitherIsPaidInPart() {
+    void paymentOnTheDeliveryThatDisagreesWithTheInvoiceOrAPartPaymentStopsTheSync() {
         // given
         Delivery unpaid = delivery();
         Delivery paid = delivery();
@@ -35,11 +36,10 @@ class InvoiceAutoMatchTest {
         paidInPart.addPayment(Payment.outgoingBankTransfer("FV/1", null, 23.0));
 
         // when / then
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(true, false), unpaid)).isFalse();
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(false, false), paid)).isFalse();
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(false, true), unpaid)).isFalse();
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(true, false), paidInPart)).isFalse();
-        assertThat(InvoiceAutoMatch.paymentsAgree(invoice(false, false), paidInPart)).isFalse();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(false, false), paid)).isFalse();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(false, true), unpaid)).isFalse();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(true, false), paidInPart)).isFalse();
+        assertThat(InvoiceAutoMatch.paymentsAllowSync(invoice(false, false), paidInPart)).isFalse();
     }
 
     @Test

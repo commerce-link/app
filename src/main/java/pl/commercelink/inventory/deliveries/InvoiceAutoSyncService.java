@@ -133,7 +133,7 @@ public class InvoiceAutoSyncService {
             return Outcome.SEVERAL_INVOICES;
         }
         Invoice invoice = invoices.get(0);
-        if (!InvoiceAutoMatch.paymentsAgree(invoice, delivery)) {
+        if (!InvoiceAutoMatch.paymentsAllowSync(invoice, delivery)) {
             return Outcome.NEEDS_REVIEW;
         }
         InvoiceSyncPreview preview = previewBuilder.build(storeId, delivery.getDeliveryId(), invoice.id());

@@ -129,17 +129,34 @@ class InvoiceAutoSyncServiceTest {
         // given
         Delivery paidDelivery = delivery("11111111-aaaa", "ZK/1", DAY);
         paidDelivery.addPayment(Payment.outgoingBankTransfer("FV/0", null, 50.0));
-        Delivery unpaidDelivery = delivery("22222222-bbbb", "ZK/2", DAY.plusHours(1));
-        backlogWithTimeToSpare(paidDelivery, unpaidDelivery);
+        backlogWithTimeToSpare(paidDelivery);
         when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice("inv-1")));
-        when(provider.fetchInvoicesByOrderId("ZK/2", InvoiceDirection.Purchase)).thenReturn(List.of(paidInvoice("inv-2")));
 
         // when
         InvoiceAutoSyncResult result = service.run(STORE, null);
 
         // then
-        assertThat(result.needsReview()).isEqualTo(2);
+        assertThat(result.needsReview()).isEqualTo(1);
         verifyNoInteractions(previewBuilder, invoiceLinkingService, invoiceSyncService);
+    }
+
+    @Test
+    void deliveryWithoutAPaymentIsSyncedWithAPaidInvoice() {
+        // given
+        Delivery unpaidDelivery = delivery("11111111-aaaa", "ZK/1", DAY);
+        backlogWithTimeToSpare(unpaidDelivery);
+        Invoice invoice = paidInvoice("inv-1");
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice));
+        InvoiceSyncPreview preview = preview(50.0);
+        when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(preview);
+        when(invoiceLinkingService.linkUnlessInvoiced(STORE, "11111111-aaaa", invoice)).thenReturn(true);
+        when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.synced()).containsExactly(unpaidDelivery.getShortenedDeliveryId());
     }
 
     @Test
