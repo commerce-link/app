@@ -61,6 +61,15 @@ public class InvoiceLinkingService {
         deliveriesRepository.save(delivery);
     }
 
+    public void linkInvoice(String storeId, String deliveryId, Invoice inv) {
+        var delivery = deliveriesRepository.findById(storeId, deliveryId);
+        if (delivery.findDocumentById(inv.id()) != null) {
+            return;
+        }
+        delivery.addDocument(new Document(inv.id(), inv.number(), inv.viewUrl(), DocumentType.InvoiceVat));
+        deliveriesRepository.save(delivery);
+    }
+
     public void unlinkInvoice(String storeId, String deliveryId, String invoiceId) {
         var delivery = deliveriesRepository.findById(storeId, deliveryId);
         Document doc = delivery.findDocumentById(invoiceId);
