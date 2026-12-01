@@ -164,6 +164,32 @@ class NewOrderPageTest {
     }
 
     @Test
+    void installmentsChosenAtCheckoutArePresetAsThePaymentSource() {
+        // given
+        Basket basket = basket(BasketType.Basket, null);
+        basket.setPaymentSource(PaymentSource.Installments);
+
+        // when
+        ClientDataDto form = NewOrderPage.initialForm(basket, store);
+
+        // then
+        assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.Installments);
+    }
+
+    @Test
+    void basketLeftAfterAnOnlinePaymentAttemptPresetsBankTransfer() {
+        // given
+        Basket basket = basket(BasketType.Basket, null);
+        basket.setPaymentSource(PaymentSource.OnlinePayment);
+
+        // when
+        ClientDataDto form = NewOrderPage.initialForm(basket, store);
+
+        // then
+        assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.BankTransfer);
+    }
+
+    @Test
     void pickupPointOptionPresetsPickupPoint() {
         // given
         Basket basket = basket(BasketType.Basket, "locker");

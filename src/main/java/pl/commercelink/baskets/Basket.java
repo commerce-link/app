@@ -1,9 +1,12 @@
 package pl.commercelink.baskets;
 
 import com.amazonaws.services.dynamodbv2.datamodeling.*;
+import lombok.Getter;
+import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.OrderSource;
+import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.PositionGroup;
 import pl.commercelink.orders.ShippingDetails;
 import pl.commercelink.orders.fulfilment.FulfilmentType;
@@ -78,6 +81,11 @@ public class Basket {
     private String discountCode;
     @DynamoDBAttribute(attributeName = "discountAmount")
     private double discountAmount;
+    @DynamoDBAttribute(attributeName = "paymentSource")
+    @DynamoDBTypeConvertedEnum
+    @Getter
+    @Setter
+    private PaymentSource paymentSource;
     @DynamoDBVersionAttribute
     private Long version;
 
@@ -535,6 +543,11 @@ public class Basket {
 
         public Builder withDeliveryOptionId(String deliveryOptionId) {
             this.basket.setDeliveryOptionId(deliveryOptionId);
+            return this;
+        }
+
+        public Builder withPaymentSource(PaymentSource paymentSource) {
+            this.basket.setPaymentSource(paymentSource);
             return this;
         }
 

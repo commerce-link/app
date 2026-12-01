@@ -65,13 +65,17 @@ public class PaymentWebhookRegistry {
         return routes;
     }
 
+    private static PaymentSource paymentSourceOf(Basket basket) {
+        return basket.getPaymentSource() != null ? basket.getPaymentSource() : PaymentSource.OnlinePayment;
+    }
+
     private void createOrder(Store store, String providerName, PaymentWebhookResult result) {
         Basket basket = basketsRepository.findById(store.getStoreId(), result.orderId())
                 .orElseThrow(() -> new RuntimeException("Basket not found: " + result.orderId()));
 
         Order.Builder orderBuilder = new Order.Builder(store, basket)
                 .withOrderId(basket.getBasketId())
-                .withPayment(new Payment(result.reference(), providerName, PaymentSource.OnlinePayment, 0, result.fee()));
+                .withPayment(new Payment(result.reference(), providerName, paymentSourceOf(basket), 0, result.fee()));
 
         basket.resolveDeliveryOption(store).ifPresent(opt ->
                 orderBuilder.withShipmentType(opt.getType())

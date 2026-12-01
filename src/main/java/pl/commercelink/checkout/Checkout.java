@@ -9,6 +9,7 @@ import pl.commercelink.discounts.DiscountService;
 import pl.commercelink.orders.DeliveryDays;
 import pl.commercelink.orders.OrderSource;
 import pl.commercelink.orders.OrderSourceType;
+import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.payments.PaymentProviderFactory;
 import pl.commercelink.payments.api.PaymentLineItem;
 import pl.commercelink.payments.api.PaymentLink;
@@ -96,8 +97,15 @@ public class Checkout {
         Basket basket = basketsRepository.findById(storeId, basketId).orElseThrow(() -> new IllegalStateException("Basket not found"));
 
         String offerUrl = basket.createOfferUrl(appDomain);
+        String providerName = paymentProviderName(store, paymentOptionId);
 
-        return new CheckoutResponse(createPaymentLink(store, basket, offerUrl, paymentProviderName(store, paymentOptionId)));
+        PaymentSource paymentSource = paymentProviderFactory.paymentSourceOf(providerName);
+        if (basket.getPaymentSource() != paymentSource) {
+            basket.setPaymentSource(paymentSource);
+            basketsRepository.save(basket);
+        }
+
+        return new CheckoutResponse(createPaymentLink(store, basket, offerUrl, providerName));
     }
 
     private PaymentLink createPaymentLink(Store store, Basket basket, String cancelUrlOverride, String providerName) {
@@ -203,6 +211,7 @@ public class Checkout {
                 .withShippingDetails(req.getShippingDetails())
                 .withBasketItems(basketItems)
                 .withDeliveryOptionId(req.getDeliveryOptionId())
+                .withPaymentSource(paymentProviderFactory.paymentSourceOf(providerName))
                 .build();
 
         discountService.apply(basket, req.getDiscountCode(), providerName);

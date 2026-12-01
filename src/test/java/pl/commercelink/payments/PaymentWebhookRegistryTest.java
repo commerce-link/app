@@ -23,6 +23,8 @@ import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrdersManager;
+import pl.commercelink.orders.Payment;
+import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShippingDetails;
 import pl.commercelink.payments.api.PaymentWebhookResult;
 import pl.commercelink.stores.CheckoutConfiguration;
@@ -168,6 +170,35 @@ class PaymentWebhookRegistryTest {
         assertThat(order.getValue().hasPromotions()).isTrue();
         assertThat(orderItems.getValue()).extracting(OrderItem::getPrice, OrderItem::getQty)
                 .containsExactly(tuple(961.54, 2), tuple(192.31, 3), tuple(100.00, 1), tuple(15.00, 1));
+    }
+
+    @Test
+    void paymentTakesThePaymentSourceChosenAtCheckout() {
+        // given
+        basket.setPaymentSource(PaymentSource.Installments);
+        when(storeActivity.isActive(store)).thenReturn(true);
+
+        // when
+        createOrder();
+
+        // then
+        verify(ordersManager).saveWithFulfilment(order.capture(), any());
+        assertThat(order.getValue().getPayments()).extracting(Payment::getSource)
+                .containsExactly(PaymentSource.Installments);
+    }
+
+    @Test
+    void paymentOfABasketWithoutAPaymentSourceIsAnOnlinePayment() {
+        // given
+        when(storeActivity.isActive(store)).thenReturn(true);
+
+        // when
+        createOrder();
+
+        // then
+        verify(ordersManager).saveWithFulfilment(order.capture(), any());
+        assertThat(order.getValue().getPayments()).extracting(Payment::getSource)
+                .containsExactly(PaymentSource.OnlinePayment);
     }
 
     private static BasketItem item(String name, double unitPrice, long qty) {
