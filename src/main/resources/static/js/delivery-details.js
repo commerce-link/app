@@ -353,6 +353,25 @@
         input.addEventListener('input', render);
     }
 
+    function initPrice() {
+        var dialog = document.getElementById('price-dialog');
+        var input = document.getElementById('unitCost');
+        if (!dialog || !input) {
+            return;
+        }
+        dialog.addEventListener('cl:dialog-open', function (event) {
+            var trigger = event.detail && event.detail.trigger;
+            if (!trigger || !trigger.hasAttribute('data-ean')) {
+                return;
+            }
+            var ean = trigger.getAttribute('data-ean');
+            document.getElementById('price-ean').value = ean;
+            document.getElementById('price-name').textContent = trigger.getAttribute('data-name');
+            document.getElementById('price-codes').textContent = (ean ? ean + ' · ' : '') + trigger.getAttribute('data-mfn');
+            input.value = trigger.getAttribute('data-unit-cost');
+        });
+    }
+
     // typing an id means the operator chose that way: the field is visible next to both options (D7)
     function initInvoice() {
         var field = document.getElementById('invoiceId');
@@ -422,6 +441,7 @@
         initEnter();
         initShipment();
         initQuantity();
+        initPrice();
         initInvoice();
         initPaymentRemoval();
     }

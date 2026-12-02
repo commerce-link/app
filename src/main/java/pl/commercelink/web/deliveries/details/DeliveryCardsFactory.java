@@ -38,7 +38,7 @@ final class DeliveryCardsFactory {
     private static final Set<String> KNOWN_EVENTS = Set.of("DELIVERY_CREATED", "DELIVERY_ORDERED_AUTOMATICALLY",
             MANUALLY, "DELIVERY_PURCHASE_APPROVED", "DELIVERY_PURCHASE_RETRIED", "DELIVERY_ORDER_RECONCILED",
             "DELIVERY_ORDER_ID_CONFIRMED", "DELIVERY_ORDER_ID_UNCONFIRMED", "DELIVERY_UPDATED", "DELIVERY_DELAYED",
-            "DELIVERY_ITEM_QTY_UPDATED", "DELIVERY_RECEIVED", "DELIVERY_AWAITING_SUPPLIER_CONFIRMATION",
+            "DELIVERY_ITEM_QTY_UPDATED", "DELIVERY_ITEM_PRICE_UPDATED", "DELIVERY_RECEIVED", "DELIVERY_AWAITING_SUPPLIER_CONFIRMATION",
             "DELIVERY_SUPPLIER_CONFIRMATION_TIMEOUT");
     private static final Set<DeliveryTrackingState> IN_STATUS_CARD = Set.of(DeliveryTrackingState.CANCELLED_BY_SUPPLIER,
             DeliveryTrackingState.SHIPPED_WITHOUT_DATA, DeliveryTrackingState.GIVEN_UP);
@@ -274,9 +274,8 @@ final class DeliveryCardsFactory {
                 .flatMap(product -> product.allocations().stream().filter(row -> !row.received())
                         .map(row -> new PendingLine(product.name(), row.qty(), row.warehouse(), row.orderShortId(), row.customer())))
                 .toList();
-        ProductRow qtyProduct = "qty".equals(data.openDialog())
-                ? items.products().stream().filter(product -> Objects.equals(product.ean(), data.openEan())).findFirst().orElse(null)
-                : null;
+        ProductRow qtyProduct = "qty".equals(data.openDialog()) ? openProduct(data, items) : null;
+        ProductRow priceProduct = "price".equals(data.openDialog()) ? openProduct(data, items) : null;
         ShipmentType type = shipment != null && shipment.getType() == ShipmentType.PickupPoint
                 ? ShipmentType.PickupPoint : ShipmentType.Courier;
         return new Dialogs(OrderFormats.isoDate(data.suggestedEstimatedDeliveryAt()),
@@ -284,6 +283,10 @@ final class DeliveryCardsFactory {
                 shipment == null ? null : StringUtils.trimToNull(shipment.getCarrier()),
                 shipment == null ? null : StringUtils.trimToNull(shipment.getCollectionPointCode()),
                 DATE_TIME_LOCAL.format(data.now()), OrderFormats.isoDate(delivery.getEstimatedDeliveryAt()), pending,
-                qtyProduct, items.allocationCount() - items.pendingCount(), items.allocationCount());
+                qtyProduct, priceProduct, items.allocationCount() - items.pendingCount(), items.allocationCount());
+    }
+
+    private static ProductRow openProduct(DeliveryPageData data, ItemsCard items) {
+        return items.products().stream().filter(product -> Objects.equals(product.ean(), data.openEan())).findFirst().orElse(null);
     }
 }

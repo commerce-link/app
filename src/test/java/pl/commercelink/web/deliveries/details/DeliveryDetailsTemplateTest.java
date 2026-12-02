@@ -708,6 +708,39 @@ class DeliveryDetailsTemplateTest {
     }
 
     @Test
+    void thePriceDialogIsFilledForTheProductNamedInTheAddress() {
+        // given
+        DeliveryPageData data = new DeliveryPageData(warehouse(), "Manual-Hurt", null, List.of(), null, List.of(), null,
+                Set.of(), "price", "5900000000006", NOW);
+
+        // when
+        String html = render(data, ADMIN);
+
+        // then
+        assertThat(html).containsPattern("id=\"price-dialog\"[^>]*open=\"open\"")
+                .contains("name=\"ean\" id=\"price-ean\" value=\"5900000000006\"")
+                .contains("action=\"/dashboard/deliveries/updateItemPrice\"")
+                .containsPattern("id=\"unitCost\" name=\"unitCost\"[^>]*value=\"635.00\"")
+                .contains("Cena jednostkowa netto")
+                .contains("Nowa cena trafi do wszystkich sztuk produktu w tej dostawie i przeliczy koszt dostawy.");
+    }
+
+    @Test
+    void theProductMenuOffersThePriceChangeOrSaysWhyNot() {
+        // when
+        String open = render(data(warehouse()), ADMIN);
+        String partly = render(data(partlyReceived(warehouse())), ADMIN);
+        String dropship = render(data(dropship()), ADMIN);
+
+        // then
+        assertThat(open).contains("data-cl-dialog-open=\"price-dialog\"").contains("data-unit-cost=\"635.00\"")
+                .contains("href=\"/dashboard/deliveries/details?deliveryId=" + DELIVERY_ID + "&amp;open=price&amp;ean=5900000000006#price-dialog\"")
+                .contains("id=\"price-dialog\"");
+        assertThat(partly).containsPattern("aria-disabled=\"true\">\\s*<span>Zmień cenę</span>\\s*<span class=\"cl-menu-reason\">Wszystko już odebrane.</span>");
+        assertThat(dropship).doesNotContain("Zmień cenę").doesNotContain("id=\"price-dialog\"");
+    }
+
+    @Test
     void aReceivedDeliveryOffersTheTermsDialogWithOnlyTheVatToType() {
         // when
         String html = render(data(received(warehouse())), ADMIN);
@@ -739,7 +772,7 @@ class DeliveryDetailsTemplateTest {
 
         // then
         assertThat(html).doesNotContain("id=\"terms-dialog\"").doesNotContain("id=\"qty-dialog\"")
-                .doesNotContain("id=\"invoice-dialog\"").doesNotContain("id=\"receive-dialog\"");
+                .doesNotContain("id=\"price-dialog\"").doesNotContain("id=\"invoice-dialog\"").doesNotContain("id=\"receive-dialog\"");
     }
 
     @Test

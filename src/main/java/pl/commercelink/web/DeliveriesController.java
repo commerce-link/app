@@ -32,6 +32,7 @@ import pl.commercelink.documents.DocumentType;
 import pl.commercelink.starter.util.OperationResult;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.web.orders.AmountEditor;
+import pl.commercelink.web.orders.Money;
 import pl.commercelink.web.orders.OrderFlash;
 import pl.commercelink.web.orders.OrderLabels;
 import pl.commercelink.web.orders.OrderNotice;
@@ -95,6 +96,9 @@ public class DeliveriesController {
 
     @Autowired
     private DeliveryOrderedQtyUpdateService deliveryOrderedQtyUpdateService;
+
+    @Autowired
+    private DeliveryUnitCostUpdateService deliveryUnitCostUpdateService;
 
     @Autowired
     private DeliveryReceptionService deliveryReceptionService;
@@ -1185,6 +1189,50 @@ public class DeliveriesController {
 
     private String updateItemQty(String storeId, String deliveryId, String ean, int qty, RedirectAttributes redirectAttributes, Locale locale) {
         OperationResult<Void> result = deliveryOrderedQtyUpdateService.run(storeId, deliveryId, ean, qty);
+
+        if (!result.isSuccess()) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    messageSource.getMessage(result.getMessage(), null, locale));
+        }
+
+        return detailsRedirect(storeId, deliveryId);
+    }
+
+    @PostMapping("/dashboard/deliveries/updateItemPrice")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String updateDeliveryItemPrice(
+            @RequestParam String deliveryId,
+            @RequestParam String ean,
+            @RequestParam double unitCost,
+            RedirectAttributes redirectAttributes,
+            Locale locale) {
+        if (isEditLocked(getStoreId(), deliveryId)) {
+            return redirectEditLocked(getStoreId(), deliveryId, redirectAttributes, locale);
+        }
+        if (isOrderPending(getStoreId(), deliveryId)) {
+            return redirectOrderingInProgress(getStoreId(), deliveryId, redirectAttributes, locale);
+        }
+        return updateItemPrice(getStoreId(), deliveryId, ean, unitCost, redirectAttributes, locale);
+    }
+
+    @PostMapping("/dashboard/store/{storeId}/deliveries/updateItemPrice")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String updateDeliveryItemPriceForSuperAdmin(
+            @PathVariable("storeId") String storeId,
+            @RequestParam String deliveryId,
+            @RequestParam String ean,
+            @RequestParam double unitCost,
+            RedirectAttributes redirectAttributes,
+            Locale locale) {
+        if (isOrderPending(storeId, deliveryId)) {
+            return redirectOrderingInProgress(storeId, deliveryId, redirectAttributes, locale);
+        }
+        return updateItemPrice(storeId, deliveryId, ean, unitCost, redirectAttributes, locale);
+    }
+
+    private String updateItemPrice(String storeId, String deliveryId, String ean, double unitCost,
+                                   RedirectAttributes redirectAttributes, Locale locale) {
+        OperationResult<Void> result = deliveryUnitCostUpdateService.run(storeId, deliveryId, ean, Money.round(unitCost));
 
         if (!result.isSuccess()) {
             redirectAttributes.addFlashAttribute("errorMessage",

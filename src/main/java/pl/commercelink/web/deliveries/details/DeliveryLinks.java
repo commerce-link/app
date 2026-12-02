@@ -35,6 +35,10 @@ public record DeliveryLinks(boolean superAdmin, String storeId, String deliveryI
         return details() + "&open=qty&ean=" + encode(ean) + "#qty-dialog";
     }
 
+    public String openPrice(String ean) {
+        return details() + "&open=price&ean=" + encode(ean) + "#price-dialog";
+    }
+
     public String saveTerms() {
         return base() + "/details";
     }
@@ -61,6 +65,10 @@ public record DeliveryLinks(boolean superAdmin, String storeId, String deliveryI
 
     public String updateItemQty() {
         return base() + "/updateItemQty";
+    }
+
+    public String updateItemPrice() {
+        return base() + "/updateItemPrice";
     }
 
     public String confirm(String action) {

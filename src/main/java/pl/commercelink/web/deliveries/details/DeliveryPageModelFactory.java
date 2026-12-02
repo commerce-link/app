@@ -70,6 +70,8 @@ public final class DeliveryPageModelFactory {
             case "remove-all" -> items.selectable() && bar.remove().enabled();
             case "qty" -> items.products().stream()
                     .anyMatch(product -> product.changeQty().enabled() && Objects.equals(product.ean(), data.openEan()));
+            case "price" -> items.products().stream()
+                    .anyMatch(product -> product.changePrice().enabled() && Objects.equals(product.ean(), data.openEan()));
             case "terms", "comment" -> terms.edit().visible();
             case "invoice" -> documents.link().visible();
             case "complete" -> repairable && !delivery.isAwaitingSupplierConfirmation()

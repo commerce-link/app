@@ -20,6 +20,7 @@ public final class DeliveryRules {
     static final String RECEIVED = "deliveries.details.reason.received";
     static final String DOCUMENTS = "deliveries.details.reason.documents";
     static final String ALL_RECEIVED = "deliveries.details.reason.allReceived";
+    static final String PARTLY_RECEIVED = "deliveries.details.reason.partlyReceived";
     static final String NO_TARGETS = "deliveries.details.reason.noMergeTargets";
     static final String NOT_CONFIRMED = "deliveries.details.reason.orderNotConfirmed";
     static final String REMOVE_ITEMS_FIRST = "deliveries.details.reason.removeItemsFirst";
@@ -126,6 +127,25 @@ public final class DeliveryRules {
         }
         if (delivery.hasBeenReceived() || receivedQty >= orderedQty) {
             return ActionState.off(ALL_RECEIVED);
+        }
+        if (delivery.isOrderPending()) {
+            return ActionState.off(ORDERING);
+        }
+        return delivery.isAwaitingApproval() && !viewer.superAdmin() ? ActionState.off(AWAITING) : ActionState.on();
+    }
+
+    public static ActionState changePrice(DeliveryViewer viewer, Delivery delivery, int receivedQty, int orderedQty) {
+        if (!viewer.manages() || delivery.isDropship()) {
+            return ActionState.hidden();
+        }
+        if (!delivery.getDocuments().isEmpty()) {
+            return ActionState.off(DOCUMENTS);
+        }
+        if (delivery.hasBeenReceived() || receivedQty >= orderedQty) {
+            return ActionState.off(ALL_RECEIVED);
+        }
+        if (receivedQty > 0) {
+            return ActionState.off(PARTLY_RECEIVED);
         }
         if (delivery.isOrderPending()) {
             return ActionState.off(ORDERING);
