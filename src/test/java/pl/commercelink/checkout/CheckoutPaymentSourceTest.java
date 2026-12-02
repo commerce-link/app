@@ -44,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -91,35 +92,39 @@ class CheckoutPaymentSourceTest {
                         "Karty graficzne", 1000, 5, 2, 1000, false))));
 
         when(paymentProviderFactory.get(any(), any())).thenReturn(paymentProvider);
-        when(paymentProviderFactory.paymentSourceOf(GATEWAY)).thenReturn(PaymentSource.OnlinePayment);
-        when(paymentProviderFactory.paymentSourceOf(INSTALLMENTS)).thenReturn(PaymentSource.Installments);
-        when(paymentProvider.createPaymentLink(any())).thenReturn(new PaymentLink("https://pay.example/1", "GET", Map.of()));
     }
 
     @Test
-    void newBasketKeepsThePaymentSourceOfTheChosenGateway() {
+    void newBasketKeepsThePaymentSourceOfItsPaymentLink() {
+        // given
+        givenLinkPaidBy(PaymentSource.Installments);
+
         // when
         checkout.create(STORE_ID, request(INSTALLMENTS));
 
         // then
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getPaymentSource()).isEqualTo(PaymentSource.Installments);
     }
 
     @Test
-    void newBasketWithoutAChosenGatewayKeepsThePaymentSourceOfTheDefaultOne() {
+    void linkThatNamesNoPaymentSourceIsAnOnlinePayment() {
+        // given
+        when(paymentProvider.createPaymentLink(any())).thenReturn(new PaymentLink("https://pay.example/1", "GET", Map.of()));
+
         // when
         checkout.create(STORE_ID, request(null));
 
         // then
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getPaymentSource()).isEqualTo(PaymentSource.OnlinePayment);
     }
 
     @Test
-    void payingForAnOfferStoresThePaymentSourceOfTheChosenGateway() {
+    void payingForAnOfferStoresThePaymentSourceOfItsPaymentLink() {
         // given
         Basket offer = offer(null);
+        givenLinkPaidBy(PaymentSource.Installments);
 
         // when
         checkout.create(STORE_ID, BASKET_ID, INSTALLMENTS);
@@ -130,15 +135,17 @@ class CheckoutPaymentSourceTest {
     }
 
     @Test
-    void payingForAnOfferAgainTheSameWayDoesNotSaveIt() {
+    void payingForAnOfferAnotherWayReplacesItsPaymentSource() {
         // given
-        offer(PaymentSource.Installments);
+        Basket offer = offer(PaymentSource.Installments);
+        givenLinkPaidBy(PaymentSource.OnlinePayment);
 
         // when
-        checkout.create(STORE_ID, BASKET_ID, INSTALLMENTS);
+        checkout.create(STORE_ID, BASKET_ID, GATEWAY);
 
         // then
-        verify(basketsRepository, never()).save(any());
+        verify(basketsRepository).save(offer);
+        assertThat(offer.getPaymentSource()).isEqualTo(PaymentSource.OnlinePayment);
     }
 
     @Test
@@ -151,6 +158,11 @@ class CheckoutPaymentSourceTest {
         assertThatThrownBy(() -> checkout.create(STORE_ID, BASKET_ID, INSTALLMENTS)).isInstanceOf(CheckoutException.class);
         verify(basketsRepository, never()).save(any());
         assertThat(offer.getPaymentSource()).isNull();
+    }
+
+    private void givenLinkPaidBy(PaymentSource paymentSource) {
+        when(paymentProvider.createPaymentLink(any()))
+                .thenReturn(new PaymentLink("https://pay.example/1", "GET", Map.of(), paymentSource));
     }
 
     private Basket offer(PaymentSource paymentSource) {

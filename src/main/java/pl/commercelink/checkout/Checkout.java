@@ -14,7 +14,6 @@ import pl.commercelink.payments.api.PaymentLineItem;
 import pl.commercelink.payments.api.PaymentLink;
 import pl.commercelink.payments.api.PaymentRequest;
 import pl.commercelink.payments.api.PaymentShippingItem;
-import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.pricelist.Pricelist;
 import pl.commercelink.pricelist.PricelistRepository;
 import pl.commercelink.products.CategoryDefinition;
@@ -89,7 +88,7 @@ public class Checkout {
 
         Basket basket = createBasket(req, store, results, providerName);
 
-        return new CheckoutResponse(createPaymentLink(store, basket, null, providerName));
+        return new CheckoutResponse(keepPaymentSource(basket, createPaymentLink(store, basket, null, providerName)));
     }
 
     public CheckoutResponse create(String storeId, String basketId, String paymentOptionId) {
@@ -99,16 +98,15 @@ public class Checkout {
         String offerUrl = basket.createOfferUrl(appDomain);
         String providerName = paymentProviderName(store, paymentOptionId);
 
-        PaymentLink paymentLink = createPaymentLink(store, basket, offerUrl, providerName);
+        return new CheckoutResponse(keepPaymentSource(basket, createPaymentLink(store, basket, offerUrl, providerName)));
+    }
 
-        // after the link: a gateway that refused it was not chosen by the customer for this offer
-        PaymentSource paymentSource = paymentProviderFactory.paymentSourceOf(providerName);
-        if (basket.getPaymentSource() != paymentSource) {
-            basket.setPaymentSource(paymentSource);
-            basketsRepository.save(basket);
-        }
-
-        return new CheckoutResponse(paymentLink);
+    // the link says how it is paid, so a gateway taking several methods can answer per link; the basket keeps the
+    // one of the last link handed out
+    private PaymentLink keepPaymentSource(Basket basket, PaymentLink paymentLink) {
+        basket.setPaymentSource(paymentLink.paymentSource());
+        basketsRepository.save(basket);
+        return paymentLink;
     }
 
     private PaymentLink createPaymentLink(Store store, Basket basket, String cancelUrlOverride, String providerName) {
@@ -214,7 +212,6 @@ public class Checkout {
                 .withShippingDetails(req.getShippingDetails())
                 .withBasketItems(basketItems)
                 .withDeliveryOptionId(req.getDeliveryOptionId())
-                .withPaymentSource(paymentProviderFactory.paymentSourceOf(providerName))
                 .build();
 
         discountService.apply(basket, req.getDiscountCode(), providerName);
