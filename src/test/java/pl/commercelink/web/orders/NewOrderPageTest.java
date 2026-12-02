@@ -9,9 +9,9 @@ import pl.commercelink.baskets.BasketItem;
 import pl.commercelink.baskets.BasketType;
 import pl.commercelink.baskets.ContactDetails;
 import pl.commercelink.orders.BillingDetails;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.orders.ShippingDetails;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.CheckoutConfiguration;
 import pl.commercelink.stores.DeliveryOption;
 import pl.commercelink.stores.Store;
@@ -161,6 +161,32 @@ class NewOrderPageTest {
         assertThat(form.getShipmentType()).isEqualTo(ShipmentType.Courier);
         assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.BankTransfer);
         assertThat(form.getOrderReference()).isEqualTo(ID);
+    }
+
+    @Test
+    void installmentsChosenAtCheckoutArePresetAsThePaymentSource() {
+        // given
+        Basket basket = basket(BasketType.Basket, null);
+        basket.setPaymentSource(PaymentSource.Installments);
+
+        // when
+        ClientDataDto form = NewOrderPage.initialForm(basket, store);
+
+        // then
+        assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.Installments);
+    }
+
+    @Test
+    void basketLeftAfterAnOnlinePaymentAttemptPresetsBankTransfer() {
+        // given
+        Basket basket = basket(BasketType.Basket, null);
+        basket.setPaymentSource(PaymentSource.OnlinePayment);
+
+        // when
+        ClientDataDto form = NewOrderPage.initialForm(basket, store);
+
+        // then
+        assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.BankTransfer);
     }
 
     @Test

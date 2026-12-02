@@ -15,9 +15,9 @@ import pl.commercelink.orders.OrderSource;
 import pl.commercelink.orders.OrderSourceType;
 import pl.commercelink.orders.OrderStatus;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShippingDetails;
 import pl.commercelink.orders.fulfilment.FulfilmentType;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.web.orders.OrderRow.DocMark;
 import pl.commercelink.web.warehousedocuments.TestMessages;
 

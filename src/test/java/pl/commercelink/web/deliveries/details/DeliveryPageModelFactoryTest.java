@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import pl.commercelink.inventory.deliveries.Delivery;
 import pl.commercelink.inventory.deliveries.DeliveryOrderStatus;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.time.LocalDate;
 import java.util.List;

@@ -23,7 +23,9 @@ import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrdersManager;
+import pl.commercelink.orders.Payment;
 import pl.commercelink.orders.ShippingDetails;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.api.PaymentWebhookResult;
 import pl.commercelink.stores.CheckoutConfiguration;
 import pl.commercelink.stores.DeliveryOption;
@@ -170,12 +172,27 @@ class PaymentWebhookRegistryTest {
                 .containsExactly(tuple(961.54, 2), tuple(192.31, 3), tuple(100.00, 1), tuple(15.00, 1));
     }
 
+    @Test
+    void paymentTakesThePaymentSourceOfTheGatewayThatReportedIt() {
+        // given: the customer chose installments last, then paid the earlier link of an online gateway
+        basket.setPaymentSource(PaymentSource.Installments);
+        when(storeActivity.isActive(store)).thenReturn(true);
+
+        // when
+        createOrder();
+
+        // then
+        verify(ordersManager).saveWithFulfilment(order.capture(), any());
+        assertThat(order.getValue().getPayments()).extracting(Payment::getSource)
+                .containsExactly(PaymentSource.OnlinePayment);
+    }
+
     private static BasketItem item(String name, double unitPrice, long qty) {
         return new BasketItem("pim-" + name, name, "590123412345" + qty, "Podzespoły", unitPrice, 0, qty, "catalog-1", 2, false);
     }
 
     private void createOrder() {
-        ReflectionTestUtils.invokeMethod(registry, "createOrder", store, "PayU",
+        ReflectionTestUtils.invokeMethod(registry, "createOrder", store, "PayU", PaymentSource.OnlinePayment,
                 new PaymentWebhookResult(BASKET_ID, "ref-1", 0.0, true));
     }
 

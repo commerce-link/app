@@ -16,6 +16,7 @@ import pl.commercelink.baskets.BasketsRepository;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.payments.PaymentProviderFactory;
 import pl.commercelink.payments.api.PaymentLineItem;
+import pl.commercelink.payments.api.PaymentLink;
 import pl.commercelink.payments.api.PaymentProvider;
 import pl.commercelink.payments.api.PaymentRequest;
 import pl.commercelink.stores.CheckoutConfiguration;
@@ -27,10 +28,12 @@ import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -68,6 +71,7 @@ class CheckoutPaymentLineItemsTest {
         store.setPayments(List.of(new PaymentIntegration(PROVIDER, true)));
         when(storesRepository.findById(STORE_ID)).thenReturn(store);
         when(paymentProviderFactory.get(store, PROVIDER)).thenReturn(paymentProvider);
+        when(paymentProvider.createPaymentLink(any())).thenReturn(new PaymentLink("https://pay.example/1", "GET", Map.of()));
     }
 
     @ParameterizedTest

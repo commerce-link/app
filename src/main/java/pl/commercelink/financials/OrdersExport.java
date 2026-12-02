@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import pl.commercelink.documents.Document;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrdersRepository;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.io.StringWriter;
 import java.time.LocalDate;

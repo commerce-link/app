@@ -5,7 +5,7 @@ import pl.commercelink.inventory.supplier.SupplierLabelMap;
 import pl.commercelink.orders.OrderReview;
 import pl.commercelink.orders.OrderReviewStatus;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.products.ProductCatalog;
 import pl.commercelink.receipts.ReceiptPageProblem;
 import pl.commercelink.web.dtos.RoutedSupplierView;
