@@ -35,6 +35,7 @@ import pl.commercelink.stores.PaymentIntegration;
 import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -177,15 +178,15 @@ class CheckoutPaymentSourceTest {
                 .withType(BasketType.Offer)
                 .withBillingDetails(billingDetails)
                 .withShippingDetails(new ShippingDetails())
-                .withPaymentSource(paymentSource)
                 .build();
+        offer.setPaymentSource(paymentSource);
         offer.setBasketItems(new LinkedList<>(List.of(item)));
         when(basketsRepository.findById(STORE_ID, BASKET_ID)).thenReturn(Optional.of(offer));
         return offer;
     }
 
     private static CheckoutRequest request(String paymentOptionId) {
-        Map<String, Object> body = new java.util.HashMap<>();
+        Map<String, Object> body = new HashMap<>();
         body.put("items", List.of(Map.of("itemId", "pim-gpu", "qty", 1, "listed", true,
                 "catalogId", CATALOG_ID, "pricelistId", PRICELIST_ID)));
         body.put("billingDetails", Map.of("name", "Jan Kowalski", "streetAndNumber", "Zakopiańska 58", "postalCode", "30-418",

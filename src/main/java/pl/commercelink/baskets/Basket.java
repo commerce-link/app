@@ -546,11 +546,6 @@ public class Basket {
             return this;
         }
 
-        public Builder withPaymentSource(PaymentSource paymentSource) {
-            this.basket.setPaymentSource(paymentSource);
-            return this;
-        }
-
         public Builder withContactDetails(ContactDetails contactDetails) {
             this.basket.setContactDetails(contactDetails);
             return this;
