@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import pl.commercelink.inventory.deliveries.InvoicePaymentSync;
 import pl.commercelink.web.dtos.InvoiceSyncPreview.MatchState;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -154,6 +155,109 @@ class InvoiceSyncPreviewTest {
         assertThat(preview.isForeignCurrency()).isTrue();
         assertThat(preview.money(1234.5)).isEqualTo("1\u00a0234,50 PLN");
         assertThat(preview.date("2026-10-22")).isEqualTo("22.10.2026");
+    }
+
+    @Test
+    void everyProductOnItsOwnLineAtTheSamePriceIsPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0), row("pos-2", 20.0)),
+                List.of(line("pos-1", 50.0, 2), line("pos-2", 20.0, 1)));
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isTrue();
+    }
+
+    @Test
+    void shippingCostOnItsOwnLineIsPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0)),
+                List.of(line("pos-1", 50.0, 2), line("pos-ship", 15.0, 1)));
+        preview.setShippingCost(15.0);
+        preview.setShippingCostPositionId("pos-ship");
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isTrue();
+    }
+
+    @Test
+    void oneCentOfDifferenceIsNotPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0)), List.of(line("pos-1", 50.01, 2)));
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isFalse();
+    }
+
+    @Test
+    void productWithoutAnInvoiceLineIsNotPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0), row(null, 20.0)),
+                List.of(line("pos-1", 50.0, 2)));
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isFalse();
+    }
+
+    @Test
+    void invoiceLineLeftOverIsNotPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0)),
+                List.of(line("pos-1", 50.0, 2), line("pos-extra", 9.0, 1)));
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isFalse();
+    }
+
+    @Test
+    void shippingCostWithoutAnInvoiceLineIsNotPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0)), List.of(line("pos-1", 50.0, 2)));
+        preview.setShippingCost(15.0);
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isFalse();
+    }
+
+    @Test
+    void deliveryWithoutProductsIsNotPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(), List.of());
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isFalse();
+    }
+
+    @Test
+    void deliveryAwaitingApprovalIsNotPerfect() {
+        // given
+        InvoiceSyncPreview preview = matched(List.of(row("pos-1", 50.0)), List.of(line("pos-1", 50.0, 2)));
+        preview.setDeliveryAwaitingApproval(true);
+
+        // when / then
+        assertThat(preview.isPerfectMatch()).isFalse();
+    }
+
+    private static InvoiceSyncPreview matched(List<InvoiceSyncPreview.Mapping> mappings, List<InvoiceSyncPreview.Option> options) {
+        InvoiceSyncPreview preview = new InvoiceSyncPreview();
+        preview.setMappings(new ArrayList<>(mappings));
+        preview.setOptions(new ArrayList<>(options));
+        return preview;
+    }
+
+    private static InvoiceSyncPreview.Mapping row(String positionId, double unitCost) {
+        InvoiceSyncPreview.Mapping mapping = new InvoiceSyncPreview.Mapping();
+        mapping.setUnitCost(unitCost);
+        mapping.setSelectedPositionId(positionId);
+        return mapping;
+    }
+
+    private static InvoiceSyncPreview.Option line(String id, double priceNet, int qty) {
+        InvoiceSyncPreview.Option option = new InvoiceSyncPreview.Option();
+        option.setId(id);
+        option.setQty(qty);
+        option.setPriceNet(priceNet);
+        option.setTotalNet(priceNet * qty);
+        return option;
     }
 
     private static InvoiceSyncPreview preview(InvoiceSyncPreview.Mapping... mappings) {

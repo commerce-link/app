@@ -33,6 +33,8 @@ import static pl.commercelink.invoicing.api.Price.DEFAULT_VAT_RATE;
 @DynamoDBTable(tableName = "Deliveries")
 public class Delivery {
 
+    private static final double VAT_ROUNDING_TOLERANCE = 0.01;
+
     @DynamoDBHashKey(attributeName = "storeId")
     private String storeId;
     @DynamoDBRangeKey(attributeName = "deliveryId")
@@ -229,7 +231,8 @@ public class Delivery {
 
     @DynamoDBIgnore
     public double getUnpaidAmount() {
-        return scale(getTotalCostGross() - getPaidAmount());
+        double unpaid = scale(getTotalCostGross() - getPaidAmount());
+        return Math.abs(unpaid) <= VAT_ROUNDING_TOLERANCE ? 0 : unpaid;
     }
 
     @DynamoDBIgnore

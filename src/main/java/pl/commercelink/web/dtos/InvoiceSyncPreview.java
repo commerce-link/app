@@ -393,6 +393,20 @@ public class InvoiceSyncPreview {
         return extraState(paymentCostPositionId, paymentCost);
     }
 
+    /**
+     * Whether the page would be saved exactly as it opens: every product on its own invoice line at the same price,
+     * the delivery's extra costs too, and no invoice line left over. Anything the operator would have to look at or
+     * change is not a perfect match (owner's rule, 2026-11-25).
+     */
+    public boolean isPerfectMatch() {
+        return !deliveryAwaitingApproval
+                && !mappings.isEmpty()
+                && mappings.stream().allMatch(mapping -> stateOf(mapping) == MatchState.EXACT)
+                && matchesOrIsAbsent(getShippingCostState())
+                && matchesOrIsAbsent(getPaymentCostState())
+                && getUnassignedOptions().isEmpty();
+    }
+
     public long count(MatchState state) {
         return mappings.stream().filter(m -> stateOf(m) == state).count();
     }
@@ -442,6 +456,10 @@ public class InvoiceSyncPreview {
             return Math.abs(cost) < MatchState.EPS ? MatchState.NO_COST : MatchState.UNASSIGNED;
         }
         return MatchState.compare(option.getTotalNet(), cost);
+    }
+
+    private static boolean matchesOrIsAbsent(MatchState extraCost) {
+        return extraCost == MatchState.EXACT || extraCost == MatchState.NO_COST;
     }
 
     private Set<String> chosenPositionIds() {
