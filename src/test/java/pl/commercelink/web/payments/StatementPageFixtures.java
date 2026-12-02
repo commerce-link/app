@@ -10,7 +10,7 @@ import pl.commercelink.orders.OrderSource;
 import pl.commercelink.orders.OrderSourceType;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.statements.BankOperation;
 import pl.commercelink.stores.BankAccount;
 import pl.commercelink.stores.BankStatementFormat;

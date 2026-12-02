@@ -7,7 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.util.List;
 

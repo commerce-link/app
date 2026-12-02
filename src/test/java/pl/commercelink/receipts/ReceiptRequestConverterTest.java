@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.Payment;
 import pl.commercelink.orders.PaymentDirection;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.receipts.api.LineKind;
 import pl.commercelink.receipts.api.PaymentForm;
 import pl.commercelink.receipts.api.ReceiptRequest;

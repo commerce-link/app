@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.BankStatementFormat;
 import pl.commercelink.stores.PayoutChannel;
 

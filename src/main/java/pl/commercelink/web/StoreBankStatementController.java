@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.statements.BankStatementSniffer;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.stores.BankAccount;

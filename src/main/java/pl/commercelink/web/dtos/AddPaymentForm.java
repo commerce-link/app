@@ -5,7 +5,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.Payment;
 import pl.commercelink.orders.PaymentDirection;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.web.orders.AmountParser;
 
 import java.math.BigDecimal;

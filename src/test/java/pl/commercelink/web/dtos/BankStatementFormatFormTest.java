@@ -1,9 +1,9 @@
 package pl.commercelink.web.dtos;
 
 import org.junit.jupiter.api.Test;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.BankStatementFormat;
 import pl.commercelink.stores.PayoutChannel;
-import pl.commercelink.orders.PaymentSource;
 
 import java.util.ArrayList;
 import java.util.List;

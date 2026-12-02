@@ -7,8 +7,8 @@ import pl.commercelink.orders.OrderSource;
 import pl.commercelink.orders.OrderSourceType;
 import pl.commercelink.orders.OrderStatus;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.Shipment;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.Store;
 
 import java.time.LocalDateTime;

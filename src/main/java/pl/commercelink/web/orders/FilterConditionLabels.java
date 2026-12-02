@@ -2,12 +2,12 @@ package pl.commercelink.web.orders;
 
 import org.thymeleaf.expression.Messages;
 import pl.commercelink.orders.OrderStatus;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.orders.filters.OrderFilterField;
 import pl.commercelink.orders.filters.CustomerType;
 import pl.commercelink.orders.filters.ShippingDue;
 import pl.commercelink.orders.filters.model.OrderFilterCondition;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;

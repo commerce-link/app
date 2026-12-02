@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
+import pl.commercelink.payments.api.PaymentSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

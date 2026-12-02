@@ -9,12 +9,12 @@ import pl.commercelink.discounts.DiscountService;
 import pl.commercelink.orders.DeliveryDays;
 import pl.commercelink.orders.OrderSource;
 import pl.commercelink.orders.OrderSourceType;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.payments.PaymentProviderFactory;
 import pl.commercelink.payments.api.PaymentLineItem;
 import pl.commercelink.payments.api.PaymentLink;
 import pl.commercelink.payments.api.PaymentRequest;
 import pl.commercelink.payments.api.PaymentShippingItem;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.pricelist.Pricelist;
 import pl.commercelink.pricelist.PricelistRepository;
 import pl.commercelink.products.CategoryDefinition;
@@ -99,13 +99,16 @@ public class Checkout {
         String offerUrl = basket.createOfferUrl(appDomain);
         String providerName = paymentProviderName(store, paymentOptionId);
 
+        PaymentLink paymentLink = createPaymentLink(store, basket, offerUrl, providerName);
+
+        // after the link: a gateway that refused it was not chosen by the customer for this offer
         PaymentSource paymentSource = paymentProviderFactory.paymentSourceOf(providerName);
         if (basket.getPaymentSource() != paymentSource) {
             basket.setPaymentSource(paymentSource);
             basketsRepository.save(basket);
         }
 
-        return new CheckoutResponse(createPaymentLink(store, basket, offerUrl, providerName));
+        return new CheckoutResponse(paymentLink);
     }
 
     private PaymentLink createPaymentLink(Store store, Basket basket, String cancelUrlOverride, String providerName) {

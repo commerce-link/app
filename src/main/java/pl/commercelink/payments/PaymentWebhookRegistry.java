@@ -12,7 +12,7 @@ import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrdersManager;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.api.PaymentWebhookResult;
 import pl.commercelink.provider.EventBindingRegistrar;
 import pl.commercelink.stores.Store;
@@ -54,7 +54,7 @@ public class PaymentWebhookRegistry {
                         (descriptor, storeId, result) -> {
                             if (result.processable()) {
                                 Store store = storesRepository.findById(storeId);
-                                createOrder(store, descriptor.displayName(), result);
+                                createOrder(store, descriptor.displayName(), descriptor.paymentSource(), result);
                             }
                         })
                 .register();
@@ -65,17 +65,15 @@ public class PaymentWebhookRegistry {
         return routes;
     }
 
-    private static PaymentSource paymentSourceOf(Basket basket) {
-        return basket.getPaymentSource() != null ? basket.getPaymentSource() : PaymentSource.OnlinePayment;
-    }
-
-    private void createOrder(Store store, String providerName, PaymentWebhookResult result) {
+    // the source is the reporting gateway's, not the basket's: the basket holds the customer's last choice, which
+    // may be another gateway than the one that was paid
+    private void createOrder(Store store, String providerName, PaymentSource paymentSource, PaymentWebhookResult result) {
         Basket basket = basketsRepository.findById(store.getStoreId(), result.orderId())
                 .orElseThrow(() -> new RuntimeException("Basket not found: " + result.orderId()));
 
         Order.Builder orderBuilder = new Order.Builder(store, basket)
                 .withOrderId(basket.getBasketId())
-                .withPayment(new Payment(result.reference(), providerName, paymentSourceOf(basket), 0, result.fee()));
+                .withPayment(new Payment(result.reference(), providerName, paymentSource, 0, result.fee()));
 
         basket.resolveDeliveryOption(store).ifPresent(opt ->
                 orderBuilder.withShipmentType(opt.getType())

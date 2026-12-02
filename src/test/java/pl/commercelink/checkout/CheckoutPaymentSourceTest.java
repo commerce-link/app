@@ -16,11 +16,11 @@ import pl.commercelink.baskets.BasketType;
 import pl.commercelink.baskets.BasketsRepository;
 import pl.commercelink.discounts.DiscountService;
 import pl.commercelink.orders.BillingDetails;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShippingDetails;
 import pl.commercelink.payments.PaymentProviderFactory;
 import pl.commercelink.payments.api.PaymentLink;
 import pl.commercelink.payments.api.PaymentProvider;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.pim.ScopedPimCatalog;
 import pl.commercelink.pricelist.AvailabilityAndPrice;
 import pl.commercelink.pricelist.Pricelist;
@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -138,6 +139,18 @@ class CheckoutPaymentSourceTest {
 
         // then
         verify(basketsRepository, never()).save(any());
+    }
+
+    @Test
+    void offerWhoseGatewayRefusedThePaymentKeepsItsPaymentSource() {
+        // given
+        Basket offer = offer(null);
+        when(paymentProvider.createPaymentLink(any())).thenThrow(new IllegalStateException("gateway down"));
+
+        // when / then
+        assertThatThrownBy(() -> checkout.create(STORE_ID, BASKET_ID, INSTALLMENTS)).isInstanceOf(CheckoutException.class);
+        verify(basketsRepository, never()).save(any());
+        assertThat(offer.getPaymentSource()).isNull();
     }
 
     private Basket offer(PaymentSource paymentSource) {

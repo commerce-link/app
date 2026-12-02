@@ -2,7 +2,7 @@ package pl.commercelink.web.payments;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.MultiValueMap;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;

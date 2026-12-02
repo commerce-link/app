@@ -5,10 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import pl.commercelink.orders.PaymentSource;
-import pl.commercelink.payments.api.PaymentMethod;
 import pl.commercelink.payments.api.PaymentProvider;
 import pl.commercelink.payments.api.PaymentProviderDescriptor;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.provider.ProviderConfigurationManager;
 import pl.commercelink.provider.api.ProviderField;
 
@@ -80,8 +79,8 @@ class PaymentProviderFactoryTest {
 
     private static class InstallmentsGateway extends Gateway {
         @Override
-        public PaymentMethod paymentMethod() {
-            return PaymentMethod.INSTALLMENTS;
+        public PaymentSource paymentSource() {
+            return PaymentSource.Installments;
         }
     }
 }

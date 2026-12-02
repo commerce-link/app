@@ -24,8 +24,8 @@ import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrdersManager;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShippingDetails;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.api.PaymentWebhookResult;
 import pl.commercelink.stores.CheckoutConfiguration;
 import pl.commercelink.stores.DeliveryOption;
@@ -173,23 +173,9 @@ class PaymentWebhookRegistryTest {
     }
 
     @Test
-    void paymentTakesThePaymentSourceChosenAtCheckout() {
-        // given
+    void paymentTakesThePaymentSourceOfTheGatewayThatReportedIt() {
+        // given: the customer chose installments last, then paid the earlier link of an online gateway
         basket.setPaymentSource(PaymentSource.Installments);
-        when(storeActivity.isActive(store)).thenReturn(true);
-
-        // when
-        createOrder();
-
-        // then
-        verify(ordersManager).saveWithFulfilment(order.capture(), any());
-        assertThat(order.getValue().getPayments()).extracting(Payment::getSource)
-                .containsExactly(PaymentSource.Installments);
-    }
-
-    @Test
-    void paymentOfABasketWithoutAPaymentSourceIsAnOnlinePayment() {
-        // given
         when(storeActivity.isActive(store)).thenReturn(true);
 
         // when
@@ -206,7 +192,7 @@ class PaymentWebhookRegistryTest {
     }
 
     private void createOrder() {
-        ReflectionTestUtils.invokeMethod(registry, "createOrder", store, "PayU",
+        ReflectionTestUtils.invokeMethod(registry, "createOrder", store, "PayU", PaymentSource.OnlinePayment,
                 new PaymentWebhookResult(BASKET_ID, "ref-1", 0.0, true));
     }
 
