@@ -3,6 +3,7 @@ package pl.commercelink.inventory.deliveries;
 import org.junit.jupiter.api.Test;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
+import pl.commercelink.orders.Payment;
 
 import java.util.List;
 
@@ -203,6 +204,68 @@ class DeliveryTest {
 
         // when / then
         assertThat(delivery.hasDirectToConsumerAllocations()).isFalse();
+    }
+
+    @Test
+    void paymentOneCentBelowGrossSettlesTheDelivery() {
+        // given
+        Delivery delivery = new Delivery("store-1", "FV/1", "Elko");
+        delivery.setTotalCost(200.04);
+
+        // when
+        delivery.addPayment(Payment.outgoingBankTransfer("FV/1", null, 246.04));
+
+        // then
+        assertEquals(0.0, delivery.getUnpaidAmount());
+        assertTrue(delivery.isFullyPaid());
+        assertFalse(delivery.isUnderpaid());
+        assertTrue(delivery.isPaid());
+    }
+
+    @Test
+    void paymentOneCentAboveGrossSettlesTheDelivery() {
+        // given
+        Delivery delivery = new Delivery("store-1", "FV/1", "Elko");
+        delivery.setTotalCost(243.87);
+
+        // when
+        delivery.addPayment(Payment.outgoingBankTransfer("FV/1", null, 299.97));
+
+        // then
+        assertEquals(0.0, delivery.getUnpaidAmount());
+        assertTrue(delivery.isFullyPaid());
+        assertFalse(delivery.isOverpaid());
+        assertTrue(delivery.isPaid());
+    }
+
+    @Test
+    void paymentTwoCentsBelowGrossLeavesTheDeliveryUnderpaid() {
+        // given
+        Delivery delivery = new Delivery("store-1", "FV/1", "Elko");
+        delivery.setTotalCost(200.04);
+
+        // when
+        delivery.addPayment(Payment.outgoingBankTransfer("FV/1", null, 246.03));
+
+        // then
+        assertEquals(0.02, delivery.getUnpaidAmount());
+        assertTrue(delivery.isUnderpaid());
+        assertFalse(delivery.isPaid());
+    }
+
+    @Test
+    void paymentTwoCentsAboveGrossLeavesTheDeliveryOverpaid() {
+        // given
+        Delivery delivery = new Delivery("store-1", "FV/1", "Elko");
+        delivery.setTotalCost(243.87);
+
+        // when
+        delivery.addPayment(Payment.outgoingBankTransfer("FV/1", null, 299.98));
+
+        // then
+        assertEquals(-0.02, delivery.getUnpaidAmount());
+        assertTrue(delivery.isOverpaid());
+        assertFalse(delivery.isPaid());
     }
 
     @Test
