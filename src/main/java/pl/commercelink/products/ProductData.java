@@ -10,14 +10,21 @@ public record ProductData(String name, String brand, String category, String cat
 
     public static final ProductData EMPTY = new ProductData(null, null, null, null, null, null, null, null);
 
+    /** A product nothing is known about, described the way {@code Taxonomy.EMPTY} describes it. */
+    public static final ProductData UNKNOWN = new ProductData("N/A", "N/A", null, null, "N/A", "N/A", null, null);
+
     public ProductData {
         ean = unifyEan(StringUtils.trimToNull(ean));
         mfn = unifyMfn(StringUtils.trimToNull(mfn));
     }
 
-    // the category id names the category, so both come from the same source
+    // The category id names the category, so both come from the same source. A category without an id gives way to a
+    // fallback category with one: catalogs pick products by the id, so the product would otherwise fall out of them.
     public ProductData orElse(ProductData fallback) {
-        boolean ownCategory = StringUtils.isNotBlank(category);
+        boolean fallbackCategoryWithId = StringUtils.isNotBlank(fallback.category)
+                && StringUtils.isNotBlank(fallback.categoryId);
+        boolean ownCategory = StringUtils.isNotBlank(category)
+                && (StringUtils.isNotBlank(categoryId) || !fallbackCategoryWithId);
         return new ProductData(
                 StringUtils.isNotBlank(name) ? name : fallback.name,
                 StringUtils.isNotBlank(brand) ? brand : fallback.brand,
