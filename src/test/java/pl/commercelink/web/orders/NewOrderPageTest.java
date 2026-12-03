@@ -164,7 +164,7 @@ class NewOrderPageTest {
     }
 
     @Test
-    void installmentsChosenAtCheckoutArePresetAsThePaymentSource() {
+    void paymentSourceOfTheBasketIsPreset() {
         // given
         Basket basket = basket(BasketType.Basket, null);
         basket.setPaymentSource(PaymentSource.Installments);
@@ -174,19 +174,6 @@ class NewOrderPageTest {
 
         // then
         assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.Installments);
-    }
-
-    @Test
-    void basketLeftAfterAnOnlinePaymentAttemptPresetsBankTransfer() {
-        // given
-        Basket basket = basket(BasketType.Basket, null);
-        basket.setPaymentSource(PaymentSource.OnlinePayment);
-
-        // when
-        ClientDataDto form = NewOrderPage.initialForm(basket, store);
-
-        // then
-        assertThat(form.getPaymentSource()).isEqualTo(PaymentSource.BankTransfer);
     }
 
     @Test

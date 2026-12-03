@@ -79,11 +79,8 @@ public record NewOrderPage(String basketId, boolean offer, String backHref, Stri
         return form;
     }
 
-    // an online payment that went through has already become an order by its webhook, so a basket still here
-    // with one was not paid that way; any other method chosen at checkout waits for the operator
     private static PaymentSource initialPaymentSource(Basket basket) {
-        PaymentSource chosen = basket.getPaymentSource();
-        return chosen == null || chosen == PaymentSource.OnlinePayment ? PaymentSource.BankTransfer : chosen;
+        return basket.getPaymentSource() != null ? basket.getPaymentSource() : PaymentSource.BankTransfer;
     }
 
     public static String initialShippingAddress(Basket basket) {

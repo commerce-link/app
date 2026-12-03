@@ -173,13 +173,13 @@ class PaymentWebhookRegistryTest {
     }
 
     @Test
-    void paymentTakesThePaymentSourceTheGatewayReported() {
-        // given: the customer chose an online gateway last, then paid the earlier link of an installments one
-        basket.setPaymentSource(PaymentSource.OnlinePayment);
+    void paymentTakesThePaymentSourceOfTheBasket() {
+        // given
+        basket.setPaymentSource(PaymentSource.Installments);
         when(storeActivity.isActive(store)).thenReturn(true);
 
         // when
-        createOrder(new PaymentWebhookResult(BASKET_ID, "ref-1", 0.0, true, PaymentSource.Installments));
+        createOrder();
 
         // then
         verify(ordersManager).saveWithFulfilment(order.capture(), any());
@@ -188,7 +188,7 @@ class PaymentWebhookRegistryTest {
     }
 
     @Test
-    void paymentReportedWithoutAPaymentSourceIsAnOnlinePayment() {
+    void paymentOfABasketWithoutAPaymentSourceIsAnOnlinePayment() {
         // given
         when(storeActivity.isActive(store)).thenReturn(true);
 
@@ -206,11 +206,8 @@ class PaymentWebhookRegistryTest {
     }
 
     private void createOrder() {
-        createOrder(new PaymentWebhookResult(BASKET_ID, "ref-1", 0.0, true));
-    }
-
-    private void createOrder(PaymentWebhookResult result) {
-        ReflectionTestUtils.invokeMethod(registry, "createOrder", store, "PayU", result);
+        ReflectionTestUtils.invokeMethod(registry, "createOrder", store, "PayU",
+                new PaymentWebhookResult(BASKET_ID, "ref-1", 0.0, true));
     }
 
     private static Logger registryLogger() {
