@@ -62,6 +62,36 @@ class ShipmentPickupTest {
     }
 
     @Test
+    void aPickupOrderedWithoutAWindowKeepsTheOneTheCarrierSet() {
+        // given
+        ShipmentPickupWindow booked = ShipmentPickupWindow.of(LocalDate.of(2026, 12, 4), LocalTime.of(9, 0),
+                LocalTime.of(15, 0));
+
+        // when
+        ShipmentPickup ordered = ShipmentPickup.pendingWithoutWindow("cmd-1", NOW).ordered("1014314455", booked);
+
+        // then
+        assertThat(ordered.isOrdered()).isTrue();
+        assertThat(ordered.isBookedByCarrier()).isFalse();
+        assertThat(ordered.getWindow().getDate()).isEqualTo("2026-12-04");
+        assertThat(ordered.getWindow().getFrom()).isEqualTo("09:00");
+    }
+
+    @Test
+    void theWindowChosenWhenOrderingIsNotReplacedByTheCarriers() {
+        // given
+        ShipmentPickup pending = ShipmentPickup.pending("cmd-1", NOW, LocalDate.of(2026, 10, 7),
+                LocalTime.of(9, 0), LocalTime.of(17, 0));
+
+        // when
+        ShipmentPickup ordered = pending.ordered("P-1",
+                ShipmentPickupWindow.of(LocalDate.of(2026, 10, 8), LocalTime.of(10, 0), LocalTime.of(12, 0)));
+
+        // then
+        assertThat(ordered.getWindow().getDate()).isEqualTo("2026-10-07");
+    }
+
+    @Test
     void aPickupOrderedWithAWindowIsNotOneTheCarrierBooked() {
         // when
         ShipmentPickup ordered = ShipmentPickup.pending("cmd-1", NOW, LocalDate.of(2026, 10, 7),

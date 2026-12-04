@@ -194,7 +194,7 @@ class ShipmentPickupFlowTest {
         // when: the command succeeds
         settler.ordered(ShipmentPickupCheckRequest.of("store-1", "furgonetka", commandId, List.of(
                 new PickupTarget(ShipmentOwnerType.ORDER, "order-1", "1", "A"),
-                new PickupTarget(ShipmentOwnerType.RMA, "rma-1", "2", "B")), WINDOW), "P-1");
+                new PickupTarget(ShipmentOwnerType.RMA, "rma-1", "2", "B")), WINDOW), "P-1", null);
 
         // then
         assertThat(order.getShipments().get(0).getPickup().isOrdered()).isTrue();

@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import pl.commercelink.orders.ShipmentPickup;
 import pl.commercelink.shipping.api.PickupOrder;
+import pl.commercelink.shipping.api.PickupWindow;
 import pl.commercelink.shipping.api.ShippingException;
 import pl.commercelink.shipping.api.ShippingProvider;
 import pl.commercelink.stores.Store;
@@ -19,6 +20,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -87,7 +89,7 @@ class ShipmentPickupCheckerTest {
         checker.check(request(1));
 
         // then
-        verify(settler).ordered(any(), eq("20261006800071"), eq(List.of("1")));
+        verify(settler).ordered(any(), eq("20261006800071"), isNull(), eq(List.of("1")));
     }
 
     @Test
@@ -100,7 +102,7 @@ class ShipmentPickupCheckerTest {
         checker.check(request(1));
 
         // then
-        verify(settler).ordered(any(), eq("20261006800071"));
+        verify(settler).ordered(any(), eq("20261006800071"), isNull());
     }
 
     @Test
@@ -199,5 +201,20 @@ class ShipmentPickupCheckerTest {
         // then
         verify(allegro).checkPickupOrder("cmd-1");
         verifyNoInteractions(provider);
+    }
+
+    @Test
+    void theWindowTheCarrierBookedGoesToTheSettler() {
+        // given
+        PickupWindow booked = new PickupWindow(java.time.LocalDate.of(2026, 12, 4), java.time.LocalTime.of(9, 0),
+                java.time.LocalTime.of(15, 0), null);
+        when(provider.checkPickupOrder("cmd-1"))
+                .thenReturn(PickupOrder.succeeded("cmd-1", "1014314455", List.of(), booked));
+
+        // when
+        checker.check(request(1));
+
+        // then
+        verify(settler).ordered(any(), eq("1014314455"), eq(booked));
     }
 }

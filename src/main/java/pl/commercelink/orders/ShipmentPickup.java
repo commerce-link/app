@@ -81,6 +81,15 @@ public class ShipmentPickup {
                 : new ShipmentPickup(ShipmentPickupStatus.ORDERED, id, window, command);
     }
 
+    /**
+     * Ordered, with the window the carrier set for a pickup ordered without one (null when the provider does not
+     * know it); a window chosen when ordering stays.
+     */
+    public ShipmentPickup ordered(String id, ShipmentPickupWindow bookedWindow) {
+        return window != null || bookedWindow == null ? ordered(id)
+                : new ShipmentPickup(ShipmentPickupStatus.ORDERED, id, bookedWindow, command);
+    }
+
     /** Refused in the provider's words; one that failed before any command was sent keeps the reason only. */
     public ShipmentPickup failed(String reason) {
         return new ShipmentPickup(ShipmentPickupStatus.FAILED, null, window, commandOrNotSent().failed(reason));
