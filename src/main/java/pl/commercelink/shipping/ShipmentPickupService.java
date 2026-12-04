@@ -85,7 +85,7 @@ public class ShipmentPickupService {
     public PageWindows pageWindows(Store store, String provider, String pickUpAddressId, List<String> externalIds,
                                  int daysAhead) {
         try {
-            return new PageWindows(windows(store, provider, pickUpAddressId, externalIds, daysAhead), Map.of());
+            return pageWindows(store, provider, pickUpAddressId, externalIds, daysAhead, Map.of());
         } catch (RuntimeException e) {
             if (!ProviderErrors.isRefusal(e)) {
                 throw e;
@@ -105,14 +105,36 @@ public class ShipmentPickupService {
                 throw e;
             }
             List<String> rest = externalIds.stream().filter(id -> !refused.containsKey(id)).toList();
-            return new PageWindows(windows(store, provider, pickUpAddressId, rest, daysAhead), refused);
+            return pageWindows(store, provider, pickUpAddressId, rest, daysAhead, refused);
         }
     }
 
-    /** The windows of the packages the carrier accepts, and the refused packages with the carrier's reason. */
-    public record PageWindows(List<PickupWindow> windows, Map<String, String> refused) {
+    private PageWindows pageWindows(Store store, String provider, String pickUpAddressId, List<String> externalIds,
+                                    int daysAhead, Map<String, String> refused) {
+        List<PickupWindow> windows = windows(store, provider, pickUpAddressId, externalIds, daysAhead);
+        boolean withoutWindow = windows.isEmpty() && ordersWithoutWindow(store, provider, pickUpAddressId, externalIds);
+        return new PageWindows(windows, refused, withoutWindow);
     }
 
+    /**
+     * The windows of the packages the carrier accepts, and the refused packages with the carrier's reason.
+     * withoutWindow: the carrier offers no windows because it sets the pickup time itself, so the accepted packages
+     * are ordered without one.
+     */
+    public record PageWindows(List<PickupWindow> windows, Map<String, String> refused, boolean withoutWindow) {
+    }
+
+    /** True when the carrier of these packages takes a pickup order without a window and sets the time itself. */
+    public boolean ordersWithoutWindow(Store store, String provider, String pickUpAddressId, List<String> externalIds) {
+        ShippingProvider shippingProvider = providerFor(store, provider);
+        if (shippingProvider == null || !shippingProvider.supportsPickups() || externalIds.isEmpty()) {
+            return false;
+        }
+        return shippingProvider.ordersPickupWithoutWindow(externalIds,
+                shippingService.pickupAddress(store, pickUpAddressId));
+    }
+
+    /** window: null for packages {@link #ordersWithoutWindow} is true for. */
     public PickupStart order(Store store, String provider, String pickUpAddressId, List<PickupTarget> targets,
                              PickupWindow window) {
         ShippingProvider shippingProvider = providerFor(store, provider);
@@ -152,8 +174,7 @@ public class ShipmentPickupService {
     private List<PickupTarget> markPending(String storeId, List<PickupTarget> targets, String commandId,
                                            PickupWindow window) {
         LocalDateTime now = LocalDateTime.now();
-        UnaryOperator<ShipmentPickup> mark = p -> p.isAwaiting()
-                ? ShipmentPickup.pending(commandId, now, window.date(), window.from(), window.to()) : p;
+        UnaryOperator<ShipmentPickup> mark = p -> p.isAwaiting() ? pending(commandId, now, window) : p;
         List<PickupTarget> marked = new ArrayList<>();
         try {
             for (PickupTarget target : targets) {
@@ -169,6 +190,11 @@ public class ShipmentPickupService {
             throw e;
         }
         return marked;
+    }
+
+    static ShipmentPickup pending(String commandId, LocalDateTime now, PickupWindow window) {
+        return window == null ? ShipmentPickup.pendingWithoutWindow(commandId, now)
+                : ShipmentPickup.pending(commandId, now, window.date(), window.from(), window.to());
     }
 
     private PickupStart refused(ShipmentPickupCheckRequest check, String reason) {

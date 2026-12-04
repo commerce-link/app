@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -314,6 +315,69 @@ class ShipmentPickupServiceTest {
         // then
         assertThat(result.windows()).containsExactly(WINDOW);
         assertThat(result.refused()).containsOnlyKeys("2").containsValue("Przesyłka została już zamówiona");
+    }
+
+    @Test
+    void aCarrierWithoutWindowsThatSetsThePickupTimeItselfIsOrderedWithoutOne() {
+        // given
+        when(provider.pickupWindows(eq(List.of("1")), any(), any(), eq(4))).thenReturn(List.of());
+        when(provider.ordersPickupWithoutWindow(eq(List.of("1")), any())).thenReturn(true);
+
+        // when
+        ShipmentPickupService.PageWindows result = service.pageWindows(store, "furgonetka", null, List.of("1"), 4);
+
+        // then
+        assertThat(result.windows()).isEmpty();
+        assertThat(result.withoutWindow()).isTrue();
+    }
+
+    @Test
+    void aCarrierWithoutWindowsThatNeedsOneIsNotOrderedWithoutIt() {
+        // given
+        when(provider.pickupWindows(eq(List.of("1")), any(), any(), eq(4))).thenReturn(List.of());
+
+        // when
+        ShipmentPickupService.PageWindows result = service.pageWindows(store, "furgonetka", null, List.of("1"), 4);
+
+        // then
+        assertThat(result.withoutWindow()).isFalse();
+    }
+
+    @Test
+    void aCarrierThatGaveWindowsIsNotAskedAboutOrderingWithoutOne() {
+        // given
+        when(provider.pickupWindows(eq(List.of("1")), any(), any(), eq(4))).thenReturn(List.of(WINDOW));
+
+        // when
+        ShipmentPickupService.PageWindows result = service.pageWindows(store, "furgonetka", null, List.of("1"), 4);
+
+        // then
+        assertThat(result.withoutWindow()).isFalse();
+        verify(provider, never()).ordersPickupWithoutWindow(anyList(), any());
+    }
+
+    @Test
+    void anIntegrationTheStoreNoLongerHasOrdersNothingWithoutAWindow() {
+        // when / then
+        assertThat(service.ordersWithoutWindow(store, "allegro", null, List.of("1"))).isFalse();
+    }
+
+    @Test
+    void orderingWithoutAWindowMarksThePickupPendingWithoutOneAndSendsNoneToTheProvider() {
+        // given
+        when(provider.orderPickup(anyList(), any(), isNull(), anyString()))
+                .thenAnswer(i -> PickupOrder.pending(i.getArgument(3)));
+
+        // when
+        PickupStart start = service.order(store, "furgonetka", null, List.of(target("1")), null);
+
+        // then
+        assertThat(start.outcome()).isEqualTo(PickupStart.Outcome.STARTED);
+        ShipmentPickup marked = changesApplied(1).get(0).apply(ShipmentPickup.awaiting());
+        assertThat(marked.isPending()).isTrue();
+        assertThat(marked.getWindow()).isNull();
+        verify(provider).orderPickup(eq(List.of("1")), any(), isNull(), anyString());
+        verify(publisher).publish(argThat(r -> r.window() == null && r.getToken() == null));
     }
 
     @Test

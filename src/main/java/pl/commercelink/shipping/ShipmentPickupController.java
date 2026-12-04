@@ -66,6 +66,7 @@ public class ShipmentPickupController {
 
         List<ShipmentPickupPage.WindowOption> windows = List.of();
         Map<String, String> refused = Map.of();
+        boolean withoutWindow = false;
         String windowsError = null;
         if (selected != null) {
             try {
@@ -74,6 +75,7 @@ public class ShipmentPickupController {
                                 externalIds(selected), DAYS_AHEAD);
                 windows = pageWindows.windows().stream().map(w -> windowOption(w, locale)).toList();
                 refused = pageWindows.refused();
+                withoutWindow = pageWindows.withoutWindow();
             } catch (ShippingUnavailableException e) {
                 windowsError = messageSource.getMessage("shipping.error.no.provider", null, locale);
             } catch (RuntimeException e) {
@@ -87,7 +89,7 @@ public class ShipmentPickupController {
                 selected == null ? null : selected.key(),
                 selected == null ? List.of() : packageRows(selected, refused, safeBack, locale),
                 selected == null ? null : addressLine(store, selected.pickUpAddressId(), locale),
-                windows, windowsError, (String) model.getAttribute(FORM_ERROR), safeBack));
+                windows, withoutWindow, windowsError, (String) model.getAttribute(FORM_ERROR), safeBack));
         return "shipping-pickup";
     }
 
@@ -101,9 +103,6 @@ public class ShipmentPickupController {
             return backToPage(group, safeBack, "shipping.pickup.none.selected", redirectAttributes, locale);
         }
         Optional<PickupWindow> chosenWindow = parseWindow(window);
-        if (chosenWindow.isEmpty()) {
-            return backToPage(group, safeBack, "shipping.pickup.window.none.selected", redirectAttributes, locale);
-        }
         Optional<PickupGroup> chosen = pickupService.groups(storeId()).stream()
                 .filter(g -> g.key().equals(group))
                 .findFirst();
@@ -118,10 +117,17 @@ public class ShipmentPickupController {
             return "redirect:" + safeBack;
         }
 
+        Store store = storesRepository.findById(storeId());
         PickupStart start;
         try {
-            start = pickupService.order(storesRepository.findById(storeId()), chosen.get().provider(),
-                    chosen.get().pickUpAddressId(), targets, chosenWindow.get());
+            // the form of a carrier that sets the pickup time itself has no window to send: the provider is asked
+            // again, so a form without a window orders nothing for a carrier that needs one
+            if (chosenWindow.isEmpty() && !pickupService.ordersWithoutWindow(store, chosen.get().provider(),
+                    chosen.get().pickUpAddressId(), targets.stream().map(PickupTarget::externalId).toList())) {
+                return backToPage(group, safeBack, "shipping.pickup.window.none.selected", redirectAttributes, locale);
+            }
+            start = pickupService.order(store, chosen.get().provider(), chosen.get().pickUpAddressId(), targets,
+                    chosenWindow.orElse(null));
         } catch (ShippingUnavailableException e) {
             redirectAttributes.addFlashAttribute("errorMessage", message("shipping.pickup.no.provider", locale));
             return "redirect:" + safeBack;

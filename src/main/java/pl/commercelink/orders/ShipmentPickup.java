@@ -15,7 +15,8 @@ import java.time.LocalTime;
 /**
  * The courier pickup of a shipment's package: where it stands, the carrier's pickup number once ordered, the window it
  * was ordered for and the last command we sent for it (with the failure reason when it did not work). Waiting for the
- * first order, handed in at a point or booked by the carrier with the shipment, it has neither window nor command.
+ * first order, handed in at a point or booked by the carrier with the shipment, it has neither window nor command; one
+ * ordered with a carrier that sets the pickup time itself has no window.
  * <p>Treat it as immutable: transitions return new objects; the setters exist only for the DynamoDB mapper.
  */
 @DynamoDBDocument
@@ -68,8 +69,16 @@ public class ShipmentPickup {
                 ProviderCommand.sent(commandId, now));
     }
 
+    /** Ordered with a carrier that sets the pickup time itself: no window to store. */
+    public static ShipmentPickup pendingWithoutWindow(String commandId, LocalDateTime now) {
+        return new ShipmentPickup(ShipmentPickupStatus.PENDING, null, null, ProviderCommand.sent(commandId, now));
+    }
+
     public ShipmentPickup ordered(String id) {
-        return new ShipmentPickup(ShipmentPickupStatus.ORDERED, id, window, command);
+        // without a window it is stored as booked by the carrier, the one ordered pickup without a window that an
+        // app version from before pickups without a window can show (during a deploy, after a rollback)
+        return window == null ? bookedByCarrier(id)
+                : new ShipmentPickup(ShipmentPickupStatus.ORDERED, id, window, command);
     }
 
     /** Refused in the provider's words; one that failed before any command was sent keeps the reason only. */
@@ -122,10 +131,13 @@ public class ShipmentPickup {
         return status == ShipmentPickupStatus.ORDERED;
     }
 
-    /** Ordered without a command of ours: the carrier booked it with the shipment, so no window is known. */
+    /**
+     * Ordered without a window we know of: the carrier booked it with the shipment, or we ordered it with a carrier
+     * that sets the time itself (an older app version settling such a pickup leaves its command on it).
+     */
     @DynamoDBIgnore
     public boolean isBookedByCarrier() {
-        return isOrdered() && command == null && window == null;
+        return isOrdered() && window == null;
     }
 
     @DynamoDBIgnore

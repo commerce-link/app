@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import pl.commercelink.orders.ShipmentPickup;
-import pl.commercelink.shipping.api.PickupWindow;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -96,8 +95,6 @@ public class ShipmentPickupSettler {
     }
 
     private static ShipmentPickup pendingOf(ShipmentPickupCheckRequest request) {
-        PickupWindow window = request.window();
-        return ShipmentPickup.pending(request.getCommandId(), LocalDateTime.now(), window.date(), window.from(),
-                window.to());
+        return ShipmentPickupService.pending(request.getCommandId(), LocalDateTime.now(), request.window());
     }
 }

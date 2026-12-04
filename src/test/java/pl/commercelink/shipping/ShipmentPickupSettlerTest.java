@@ -163,6 +163,22 @@ class ShipmentPickupSettlerTest {
     }
 
     @Test
+    void anOwnerWithoutStoredShipmentsLearnsOfAPickupOrderedWithoutAWindow() {
+        // given
+        PickupTarget target = new PickupTarget(ShipmentOwnerType.WAREHOUSE, null, "7", "W-7");
+        when(warehouseOwner.applyPickup(eq("store-1"), any(), any(), any())).thenReturn(1);
+        ShipmentPickupCheckRequest request = ShipmentPickupCheckRequest.builder().storeId("store-1")
+                .provider("furgonetka").commandId("cmd-1").targets(List.of(target)).attempt(1).build();
+
+        // when
+        settler.ordered(request, "P-7");
+
+        // then
+        verify(warehouseOwner).onPickupSettled(eq("store-1"), eq("furgonetka"), eq(target),
+                argThat(p -> p.isBookedByCarrier() && "P-7".equals(p.getPickupId())));
+    }
+
+    @Test
     void aFollowUpThatFailsDoesNotStopTheOtherPackages() {
         // given
         PickupTarget warehouse = new PickupTarget(ShipmentOwnerType.WAREHOUSE, null, "7", "W-7");

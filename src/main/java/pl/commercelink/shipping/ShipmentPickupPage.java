@@ -4,12 +4,13 @@ import java.util.List;
 
 /**
  * The "Zamów odbiór" page, every text ready to show: the groups of waiting packages (selectedKey is null when nothing
- * waits), the packages and pickup address of the chosen group, its pickup windows, where to go back, the provider's
- * reason when the windows could not be read (windowsError) and the reason a sent form was not accepted (formError).
+ * waits), the packages and pickup address of the chosen group, its pickup windows (withoutWindow when the carrier
+ * offers none because it sets the time itself), where to go back, the provider's reason when the windows could not be
+ * read (windowsError) and the reason a sent form was not accepted (formError).
  */
 public record ShipmentPickupPage(List<GroupOption> groups, String selectedKey, List<PackageRow> packages,
-                                 String address, List<WindowOption> windows, String windowsError, String formError,
-                                 String back) {
+                                 String address, List<WindowOption> windows, boolean withoutWindow,
+                                 String windowsError, String formError, String back) {
 
     /** One option of the carrier select: "{carrier} · {integration} · {address} · paczek: n". */
     public record GroupOption(String key, String label, boolean selected) {
@@ -35,6 +36,6 @@ public record ShipmentPickupPage(List<GroupOption> groups, String selectedKey, L
     }
 
     public boolean canOrder() {
-        return !windows.isEmpty();
+        return !windows.isEmpty() || withoutWindow;
     }
 }
