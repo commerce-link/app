@@ -32,6 +32,76 @@ class ShipmentPickupTest {
     }
 
     @Test
+    void aPickupOrderedWithoutAWindowIsStoredAsOneTheCarrierBooked() {
+        // given
+        ShipmentPickup pending = ShipmentPickup.pendingWithoutWindow("cmd-1", NOW);
+
+        // when
+        ShipmentPickup ordered = pending.ordered("1014314455");
+
+        // then: the shape an app version from before this state already shows, with the number and no window
+        assertThat(pending.isPendingFor("cmd-1")).isTrue();
+        assertThat(pending.getWindow()).isNull();
+        assertThat(ordered.isOrdered()).isTrue();
+        assertThat(ordered.isBookedByCarrier()).isTrue();
+        assertThat(ordered.getPickupId()).isEqualTo("1014314455");
+        assertThat(ordered.getWindow()).isNull();
+        assertThat(ordered.getCommand()).isNull();
+    }
+
+    @Test
+    void anOrderedPickupWithACommandButNoWindowIsShownAsOneTheCarrierBooked() {
+        // given: what an app version from before pickups without a window stores when it settles one
+        ShipmentPickup settledByOlderVersion = ShipmentPickup.pendingWithoutWindow("cmd-1", NOW);
+        settledByOlderVersion.setStatus(ShipmentPickupStatus.ORDERED);
+        settledByOlderVersion.setPickupId("1014314455");
+
+        // when / then
+        assertThat(settledByOlderVersion.getCommand()).isNotNull();
+        assertThat(settledByOlderVersion.isBookedByCarrier()).isTrue();
+    }
+
+    @Test
+    void aPickupOrderedWithoutAWindowKeepsTheOneTheCarrierSet() {
+        // given
+        ShipmentPickupWindow booked = ShipmentPickupWindow.of(LocalDate.of(2026, 12, 4), LocalTime.of(9, 0),
+                LocalTime.of(15, 0));
+
+        // when
+        ShipmentPickup ordered = ShipmentPickup.pendingWithoutWindow("cmd-1", NOW).ordered("1014314455", booked);
+
+        // then
+        assertThat(ordered.isOrdered()).isTrue();
+        assertThat(ordered.isBookedByCarrier()).isFalse();
+        assertThat(ordered.getWindow().getDate()).isEqualTo("2026-12-04");
+        assertThat(ordered.getWindow().getFrom()).isEqualTo("09:00");
+    }
+
+    @Test
+    void theWindowChosenWhenOrderingIsNotReplacedByTheCarriers() {
+        // given
+        ShipmentPickup pending = ShipmentPickup.pending("cmd-1", NOW, LocalDate.of(2026, 10, 7),
+                LocalTime.of(9, 0), LocalTime.of(17, 0));
+
+        // when
+        ShipmentPickup ordered = pending.ordered("P-1",
+                ShipmentPickupWindow.of(LocalDate.of(2026, 10, 8), LocalTime.of(10, 0), LocalTime.of(12, 0)));
+
+        // then
+        assertThat(ordered.getWindow().getDate()).isEqualTo("2026-10-07");
+    }
+
+    @Test
+    void aPickupOrderedWithAWindowIsNotOneTheCarrierBooked() {
+        // when
+        ShipmentPickup ordered = ShipmentPickup.pending("cmd-1", NOW, LocalDate.of(2026, 10, 7),
+                LocalTime.of(9, 0), LocalTime.of(17, 0)).ordered("P-1");
+
+        // then
+        assertThat(ordered.isBookedByCarrier()).isFalse();
+    }
+
+    @Test
     void aFailedPickupCanBeOrderedAgain() {
         // when
         ShipmentPickup failed = ShipmentPickup.pending("cmd-1", NOW, LocalDate.of(2026, 10, 7),

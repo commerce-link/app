@@ -79,14 +79,15 @@
                                 <i class="fas fa-exclamation-triangle cl-alert-icon" aria-hidden="true"></i>
                                 <p class="cl-alert-text" th:text="#{shipping.pickup.no.windows}"></p>
                             </div>
-                            <fieldset th:if="${p.canOrder()}" class="cl-choice-group is-row"
+                            <p th:if="${p.withoutWindow()}" id="pickup-without-window" th:text="#{shipping.pickup.without.window}"></p>
+                            <fieldset th:if="${!p.windows().isEmpty()}" class="cl-choice-group is-row"
                                       th:attr="aria-label=#{shipping.pickup.window}">
                                 <label class="cl-choice" th:each="w, stat : ${p.windows()}">
                                     <input type="radio" name="window" th:value="${w.value()}" th:checked="${stat.first}">
                                     <span class="cl-choice-text"><span class="cl-choice-title" th:text="${w.label()}"></span></span>
                                 </label>
                             </fieldset>
-                            <p th:if="${p.canOrder()}" class="cl-help" th:text="#{shipping.pickup.effect}"></p>
+                            <p th:if="${!p.windows().isEmpty()}" class="cl-help" th:text="#{shipping.pickup.effect}"></p>
                         </fieldset>
                         <div th:if="${p.canOrder()}" class="cl-card-footer">
                             <button type="submit" class="cl-button is-primary" th:text="#{shipping.pickup.submit}"></button>

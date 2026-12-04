@@ -37,4 +37,19 @@ class ShipmentPickupEventPublisherTest {
         assertThat(read).isEqualTo(request);
         assertThat(read.window()).isEqualTo(window);
     }
+
+    @Test
+    void aMessageOfAPickupOrderedWithoutAWindowCarriesNoneThroughJson() throws Exception {
+        // given
+        ShipmentPickupCheckRequest request = ShipmentPickupCheckRequest.of("store-1", "furgonetka", "cmd-1",
+                List.of(new PickupTarget(ShipmentOwnerType.ORDER, "order-1", "1", "TRK-1")), null);
+        ObjectMapper json = new ObjectMapper();
+
+        // when
+        ShipmentPickupCheckRequest read = json.readValue(json.writeValueAsString(request), ShipmentPickupCheckRequest.class);
+
+        // then
+        assertThat(read).isEqualTo(request);
+        assertThat(read.window()).isNull();
+    }
 }

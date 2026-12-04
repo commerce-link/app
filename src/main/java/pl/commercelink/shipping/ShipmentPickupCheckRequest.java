@@ -23,7 +23,7 @@ public class ShipmentPickupCheckRequest {
     private String provider;
     private String commandId;
     private List<PickupTarget> targets;
-    // the chosen window as text, so the message stays plain JSON
+    // the chosen window as text, so the message stays plain JSON; none for a carrier that sets the time itself
     private String date;
     private String from;
     private String to;
@@ -31,7 +31,8 @@ public class ShipmentPickupCheckRequest {
     private int attempt;
 
     public PickupWindow window() {
-        return new PickupWindow(LocalDate.parse(date), LocalTime.parse(from), LocalTime.parse(to), token);
+        return date == null ? null
+                : new PickupWindow(LocalDate.parse(date), LocalTime.parse(from), LocalTime.parse(to), token);
     }
 
     public ShipmentPickupCheckRequest nextAttempt() {
@@ -40,8 +41,12 @@ public class ShipmentPickupCheckRequest {
 
     static ShipmentPickupCheckRequest of(String storeId, String provider, String commandId, List<PickupTarget> targets,
                                          PickupWindow window) {
-        return builder().storeId(storeId).provider(provider).commandId(commandId).targets(List.copyOf(targets))
-                .date(window.date().toString()).from(window.from().toString()).to(window.to().toString())
-                .token(window.token()).attempt(1).build();
+        ShipmentPickupCheckRequestBuilder check = builder().storeId(storeId).provider(provider).commandId(commandId)
+                .targets(List.copyOf(targets)).attempt(1);
+        if (window != null) {
+            check.date(window.date().toString()).from(window.from().toString()).to(window.to().toString())
+                    .token(window.token());
+        }
+        return check.build();
     }
 }

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import pl.commercelink.orders.ShipmentPickup;
+import pl.commercelink.orders.ShipmentPickupWindow;
 import pl.commercelink.shipping.api.PickupWindow;
 
 import java.time.LocalDateTime;
@@ -26,18 +27,20 @@ public class ShipmentPickupSettler {
 
     private final ShipmentOwners owners;
 
-    public void ordered(ShipmentPickupCheckRequest request, String pickupId) {
-        settle(request, request.getTargets(), p -> p.ordered(pickupId));
+    /** bookedWindow: the window the carrier set for a pickup ordered without one, null when it gave none. */
+    public void ordered(ShipmentPickupCheckRequest request, String pickupId, PickupWindow bookedWindow) {
+        settle(request, request.getTargets(), p -> p.ordered(pickupId, stored(bookedWindow)));
     }
 
     /**
      * A command that succeeded for some of its packages only: the packages the provider listed are ordered, the others
      * fail as unconfirmed and are listed again, so the operator checks the provider's panel and can order them again.
      */
-    public void ordered(ShipmentPickupCheckRequest request, String pickupId, Collection<String> orderedIds) {
+    public void ordered(ShipmentPickupCheckRequest request, String pickupId, PickupWindow bookedWindow,
+                        Collection<String> orderedIds) {
         Map<Boolean, List<PickupTarget>> listed = request.getTargets().stream()
                 .collect(Collectors.partitioningBy(t -> orderedIds.contains(t.externalId())));
-        settle(request, listed.get(true), p -> p.ordered(pickupId));
+        settle(request, listed.get(true), p -> p.ordered(pickupId, stored(bookedWindow)));
         if (!listed.get(false).isEmpty()) {
             List<String> left = listed.get(false).stream().map(PickupTarget::externalId).toList();
             log.error("Pickup command {} in store {} succeeded without packages {}", request.getCommandId(),
@@ -95,9 +98,11 @@ public class ShipmentPickupSettler {
         return request.getTargets().stream().map(PickupTarget::externalId).toList();
     }
 
+    private static ShipmentPickupWindow stored(PickupWindow window) {
+        return window == null ? null : ShipmentPickupWindow.of(window.date(), window.from(), window.to());
+    }
+
     private static ShipmentPickup pendingOf(ShipmentPickupCheckRequest request) {
-        PickupWindow window = request.window();
-        return ShipmentPickup.pending(request.getCommandId(), LocalDateTime.now(), window.date(), window.from(),
-                window.to());
+        return ShipmentPickupService.pending(request.getCommandId(), LocalDateTime.now(), request.window());
     }
 }
