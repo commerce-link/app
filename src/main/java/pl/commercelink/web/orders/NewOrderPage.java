@@ -8,9 +8,9 @@ import pl.commercelink.baskets.Basket;
 import pl.commercelink.baskets.BasketType;
 import pl.commercelink.baskets.ContactDetails;
 import pl.commercelink.orders.BillingDetails;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.orders.ShippingDetails;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.DeliveryOption;
 import pl.commercelink.stores.Store;
 import pl.commercelink.web.dtos.ClientDataDto;
@@ -72,11 +72,15 @@ public record NewOrderPage(String basketId, boolean offer, String backHref, Stri
         ClientDataDto form = new ClientDataDto();
         form.setOrderReference(basket.getBasketId());
         form.setShipmentType(resolve(basket, store).map(DeliveryOption::getType).orElse(ShipmentType.Courier));
-        form.setPaymentSource(PaymentSource.BankTransfer);
+        form.setPaymentSource(initialPaymentSource(basket));
         form.setBillingDetails(initialBilling(basket));
         form.setShippingDetails(basket.getShippingDetails() != null
                 ? basket.getShippingDetails() : ShippingDetails._default());
         return form;
+    }
+
+    private static PaymentSource initialPaymentSource(Basket basket) {
+        return basket.getPaymentSource() != null ? basket.getPaymentSource() : PaymentSource.BankTransfer;
     }
 
     public static String initialShippingAddress(Basket basket) {

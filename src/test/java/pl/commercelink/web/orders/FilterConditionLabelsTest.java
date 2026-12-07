@@ -6,6 +6,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiFunction;
+import pl.commercelink.payments.api.PaymentSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

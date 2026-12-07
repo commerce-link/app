@@ -1,7 +1,7 @@
 package pl.commercelink.web.deliveries.details;
 
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.web.orders.OrderLabels;
 
 import java.util.List;

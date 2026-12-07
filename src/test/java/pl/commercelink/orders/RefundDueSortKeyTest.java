@@ -3,6 +3,7 @@ package pl.commercelink.orders;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import pl.commercelink.payments.api.PaymentSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

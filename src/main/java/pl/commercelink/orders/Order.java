@@ -9,6 +9,7 @@ import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.invoicing.api.Price;
 import pl.commercelink.orders.fulfilment.FulfilmentType;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.starter.dynamodb.DynamoDbLocalDateConverter;
 import pl.commercelink.starter.dynamodb.DynamoDbLocalDateTimeConverter;
 import pl.commercelink.starter.util.ConversionUtil;

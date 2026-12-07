@@ -1,7 +1,7 @@
 package pl.commercelink.payments.statements;
 
 import org.junit.jupiter.api.Test;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.PayoutChannel;
 
 import java.math.BigDecimal;

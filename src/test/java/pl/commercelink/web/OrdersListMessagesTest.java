@@ -12,6 +12,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import pl.commercelink.payments.api.PaymentSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

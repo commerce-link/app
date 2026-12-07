@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
