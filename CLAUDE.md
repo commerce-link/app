@@ -198,6 +198,8 @@ Readers use `RollingPriceAggregateRepository.loadForStore(storeId)`: the global 
 4. **Invoicing**: `InvoicingService` creates invoices via the store's invoicing provider (proforma, standard, advance, final, credit notes)
 5. **Notifications**: Email notifications via SES for each lifecycle stage
 
+**Marketplace orders paid on import.** An imported order gets one payment with the marketplace's commission as its fee and amount 0, so it is unpaid until a payment is recorded. A connection with `MarketplaceIntegration.ordersPaidOnImport` (the "Płatności" checkbox on the marketplace's settings page, off by default, offered for every marketplace) gets that payment for the order's whole value instead, for marketplaces that pay out less their fees and shipping costs (Allegro, Empik), whose transfers match no order. A cash on delivery order is never marked: the label's COD amount is what the order still owes. Only new imports are affected, and such an order is no longer a candidate for the statement matcher, so the marketplace's payout stays unmatched there.
+
 **Order statuses** (`OrderStatus`): New, Blocked, Assembly, Assembled, Realization, Shipping, Delivered, Cancelled, Completed
 **Fulfilment statuses** (`FulfilmentStatus`): New, Allocation, Ordered, Reserved, Delivered, InRMA, InExternalService, Returned, Replaced, Destroyed, Cancelled
 

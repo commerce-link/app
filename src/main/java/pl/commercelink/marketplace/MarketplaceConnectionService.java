@@ -85,7 +85,7 @@ public class MarketplaceConnectionService {
 
     public ConnectionUpdateResult connectOrUpdate(Store store, String marketplace,
                                                   Map<String, String> configuration, String schedule,
-                                                  String returnsSchedule) {
+                                                  String returnsSchedule, boolean ordersPaidOnImport) {
         MarketplaceProviderDescriptor descriptor = isBlank(marketplace) ? null : providerFactory.getDescriptor(marketplace);
         if (descriptor == null) {
             return ConnectionUpdateResult.errors(List.of(ErrorMessage.of("store.marketplaces.error.unknown", marketplace)));
@@ -112,6 +112,7 @@ public class MarketplaceConnectionService {
             if (descriptor.supportsReturns()) {
                 applyIfChanged(store, integration, this.returnsSchedule, normalizedReturnsSchedule, created, compensations);
             }
+            integration.setOrdersPaidOnImport(ordersPaidOnImport);
             storesRepository.save(store);
         } catch (RuntimeException e) {
             log.error("Saving marketplace {} for store {} failed, restoring the previous state",

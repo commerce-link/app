@@ -100,6 +100,19 @@
                         </fieldset>
                     </th:block>
 
+                    <fieldset class="cl-fieldset">
+                        <legend class="cl-fieldset-title" th:text="#{store.marketplace.payments.section}"></legend>
+                        <div class="cl-check-field">
+                            <label class="cl-check">
+                                <input type="checkbox" id="ordersPaidOnImport" name="ordersPaidOnImport" value="true"
+                                       th:checked="*{ordersPaidOnImport}" aria-describedby="ordersPaidOnImport-description"/>
+                                <span th:text="#{store.marketplace.payments.ordersPaidOnImport}"></span>
+                            </label>
+                            <p class="cl-check-description" id="ordersPaidOnImport-description"
+                               th:text="#{store.marketplace.payments.ordersPaidOnImport.help}"></p>
+                        </div>
+                    </fieldset>
+
                     <div class="cl-card-footer">
                         <button class="cl-button is-primary" type="submit" th:text="#{store.marketplace.save}"></button>
                         <a class="cl-button" th:href="@{${marketplacesHref}}" th:text="#{general.cancel}"></a>

@@ -3,6 +3,8 @@ package pl.commercelink.stores;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBAttribute;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBDocument;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBTypeConverted;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 import pl.commercelink.starter.dynamodb.DynamoDbLocalDateTimeConverter;
 
@@ -30,6 +32,14 @@ public class MarketplaceIntegration {
      */
     @DynamoDBAttribute(attributeName = "offerMatchingScheduled")
     private Boolean offerMatchingScheduled;
+    /**
+     * Whether an imported order comes in with a payment for its whole value. For a marketplace that keeps the customer's
+     * money and pays it out less its fees and shipping costs, so that no transfer ever matches an order.
+     */
+    @DynamoDBAttribute(attributeName = "ordersPaidOnImport")
+    @Getter
+    @Setter
+    private boolean ordersPaidOnImport;
 
     public MarketplaceIntegration() {
     }

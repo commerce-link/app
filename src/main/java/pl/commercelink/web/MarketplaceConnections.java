@@ -170,8 +170,10 @@ class MarketplaceConnections {
     }
 
     MarketplaceConnectionService.ConnectionUpdateResult save(Store store, String name, Map<String, String> configuration,
-                                                             String ordersSchedule, String returnsSchedule) {
-        return connectionService.connectOrUpdate(store, name, configuration, ordersSchedule, returnsSchedule);
+                                                             String ordersSchedule, String returnsSchedule,
+                                                             boolean ordersPaidOnImport) {
+        return connectionService.connectOrUpdate(store, name, configuration, ordersSchedule, returnsSchedule,
+                ordersPaidOnImport);
     }
 
     MarketplaceConnectionService.ConnectionUpdateResult disconnect(Store store, String name) {

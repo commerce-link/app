@@ -24,7 +24,9 @@ import pl.commercelink.orders.ShippingDetails;
 import pl.commercelink.carriers.CarrierDictionary;
 import pl.commercelink.carriers.CarrierTranslator;
 import pl.commercelink.carriers.InMemoryCarrierDictionaries;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.FulfilmentConfiguration;
+import pl.commercelink.stores.MarketplaceIntegration;
 import pl.commercelink.stores.Store;
 
 import java.math.BigDecimal;
@@ -480,6 +482,88 @@ class MarketplaceOrderImporterTest {
         assertEquals(ResolvedOffer.Source.LINK, sourceByKey.get("K1"));
         assertEquals(ResolvedOffer.Source.OWN_OFFER, sourceByKey.get("K2"));
         assertNull(sourceByKey.get("K3"));
+    }
+
+    @Test
+    void anOrderOfAMarketplaceMarkedAsPaidOnImportComesInFullyPaidAndKeepsItsCommission() {
+        // given
+        Store store = storePaidOnImport("Empik", true);
+        MarketplaceOrder base = orderWithProduct("DMW-2001");
+        MarketplaceProduct product = new MarketplaceProduct("Widget", "DMW-2001", new BigDecimal("100.00"), 2,
+                new BigDecimal("12.50"));
+        MarketplaceOrder order = new MarketplaceOrder(base.externalOrderId(), base.customer(), List.of(product),
+                base.shipping(), "OnlinePayment", "txn-1");
+
+        // when
+        importer.importOrder(store, "Empik", order);
+
+        // then
+        Order saved = capturedOrder();
+        assertTrue(saved.isFullyPaid());
+        assertEquals(209.99, saved.getPaidAmount(), 0.001);
+        assertEquals(1, saved.getPayments().size());
+        assertEquals(12.50, saved.getPayments().get(0).getFee(), 0.001);
+        assertEquals(PaymentSource.OnlinePayment, saved.getPayments().get(0).getSource());
+        assertEquals("txn-1", saved.getPayments().get(0).getReferenceNo());
+    }
+
+    @Test
+    void anOrderOfAMarketplaceNotMarkedAsPaidOnImportStaysUnpaid() {
+        // given
+        Store store = storePaidOnImport("Empik", false);
+
+        // when
+        importer.importOrder(store, "Empik", orderWithProduct("DMW-2001"));
+
+        // then
+        Order saved = capturedOrder();
+        assertFalse(saved.isFullyPaid());
+        assertEquals(0, saved.getPaidAmount(), 0.001);
+    }
+
+    @Test
+    void theFlagOfAnotherMarketplaceDoesNotMarkTheOrderPaid() {
+        // given
+        Store store = storePaidOnImport("Allegro", true);
+        store.getMarketplaces().add(new MarketplaceIntegration("Empik"));
+
+        // when
+        importer.importOrder(store, "Empik", orderWithProduct("DMW-2001"));
+
+        // then
+        assertEquals(0, capturedOrder().getPaidAmount(), 0.001);
+    }
+
+    @Test
+    void aCashOnDeliveryOrderStaysUnpaidEvenWhenTheMarketplaceIsMarkedAsPaidOnImport() {
+        // given
+        Store store = storePaidOnImport("Empik", true);
+        MarketplaceOrder base = orderWithProduct("DMW-2001");
+        MarketplaceOrder order = new MarketplaceOrder(base.externalOrderId(), base.customer(), base.products(),
+                base.shipping(), "CashOnDelivery", null);
+
+        // when
+        importer.importOrder(store, "Empik", order);
+
+        // then
+        // the courier collects what the order still owes, so it must not come in paid
+        Order saved = capturedOrder();
+        assertEquals(209.99, saved.getUnpaidAmount(), 0.001);
+        assertEquals(PaymentSource.CashOnDelivery, saved.getPayments().get(0).getSource());
+    }
+
+    private static Store storePaidOnImport(String marketplace, boolean paidOnImport) {
+        Store store = storeWithId("store-1");
+        MarketplaceIntegration integration = new MarketplaceIntegration(marketplace);
+        integration.setOrdersPaidOnImport(paidOnImport);
+        store.getMarketplaces().add(integration);
+        return store;
+    }
+
+    private Order capturedOrder() {
+        ArgumentCaptor<Order> order = ArgumentCaptor.forClass(Order.class);
+        verify(ordersManager).saveWithFulfilment(order.capture(), any());
+        return order.getValue();
     }
 
     private OrderItem productItem() {
