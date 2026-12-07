@@ -53,9 +53,9 @@ public class ShipmentPickupChecker {
             // the provider may book only some of the packages; an empty list names none, so it covers them all
             case SUCCEEDED -> {
                 if (result.externalIds() == null || result.externalIds().isEmpty()) {
-                    settler.ordered(request, result.pickupId());
+                    settler.ordered(request, result.pickupId(), result.bookedWindow());
                 } else {
-                    settler.ordered(request, result.pickupId(), result.externalIds());
+                    settler.ordered(request, result.pickupId(), result.bookedWindow(), result.externalIds());
                 }
             }
             case FAILED -> settler.failed(request, result.error());

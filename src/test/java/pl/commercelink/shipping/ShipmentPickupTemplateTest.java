@@ -28,7 +28,7 @@ class ShipmentPickupTemplateTest {
                 KEY,
                 List.of(new ShipmentPickupPage.PackageRow("1", "7a3f2c1e · TRK-1", "to zamówienie", null),
                         new ShipmentPickupPage.PackageRow("2", "91c4e0b2 · TRK-2", null, refusal)),
-                "Magazyn, Magazynowa 1, 00-001 Warszawa", windows, windowsError, formError, BACK);
+                "Magazyn, Magazynowa 1, 00-001 Warszawa", windows, false, windowsError, formError, BACK);
     }
 
     private static String render(ShipmentPickupPage page) {
@@ -86,6 +86,26 @@ class ShipmentPickupTemplateTest {
     }
 
     @Test
+    void aCarrierThatSetsThePickupTimeItselfIsOrderedWithoutChoosingAWindow() {
+        // given
+        ShipmentPickupPage page = new ShipmentPickupPage(
+                List.of(new ShipmentPickupPage.GroupOption(KEY, "inpost · Furgonetka · Magazyn · paczek: 1", true)), KEY,
+                List.of(new ShipmentPickupPage.PackageRow("1", "7a3f2c1e · TRK-1", null, null)),
+                "Magazyn, Magazynowa 1, 00-001 Warszawa", List.of(), true, null, null, BACK);
+
+        // when
+        String html = render(page);
+
+        // then
+        assertThat(html).contains("id=\"pickup-without-window\"")
+                .contains("Ten przewoźnik sam ustala termin odbioru — zamawiasz kuriera bez wyboru dnia i godzin.")
+                .contains("<button type=\"submit\" class=\"cl-button is-primary\">Zamów odbiór</button>")
+                .doesNotContain("id=\"pickup-no-windows\"")
+                .doesNotContain("Okna odbioru podał przewoźnik.")
+                .doesNotContain("name=\"window\"");
+    }
+
+    @Test
     void aProviderErrorReplacesTheWindows() {
         // when
         String html = render(page(List.of(), "Brak usługi odbioru", null));
@@ -109,7 +129,7 @@ class ShipmentPickupTemplateTest {
     @Test
     void withNothingWaitingOnlyTheEmptyStateIsShown() {
         // given
-        ShipmentPickupPage empty = new ShipmentPickupPage(List.of(), null, List.of(), null, List.of(), null, null,
+        ShipmentPickupPage empty = new ShipmentPickupPage(List.of(), null, List.of(), null, List.of(), false, null, null,
                 "/dashboard/orders");
 
         // when

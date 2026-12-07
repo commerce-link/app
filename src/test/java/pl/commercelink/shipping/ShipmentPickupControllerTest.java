@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -76,7 +77,7 @@ class ShipmentPickupControllerTest {
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
         when(pickupService.pageWindows(any(), any(), any(), anyList(), anyInt()))
-                .thenReturn(new ShipmentPickupService.PageWindows(List.of(), Map.of()));
+                .thenReturn(new ShipmentPickupService.PageWindows(List.of(), Map.of(), false));
         controller = new ShipmentPickupController(pickupService, storesRepository, providerFactory, messages);
     }
 
@@ -125,7 +126,7 @@ class ShipmentPickupControllerTest {
         PickupGroup one = group("ALLEGRO_ONE_KURIER", "addr-1",
                 entry("7", ShipmentOwnerType.ORDER, ORDER_1, "ALLEGRO_ONE_KURIER", "addr-1"));
         when(pickupService.groups(STORE_ID)).thenReturn(List.of(one));
-        when(pickupService.pageWindows(any(), any(), any(), any(), eq(4))).thenReturn(new ShipmentPickupService.PageWindows(List.of(WINDOW), Map.of()));
+        when(pickupService.pageWindows(any(), any(), any(), any(), eq(4))).thenReturn(new ShipmentPickupService.PageWindows(List.of(WINDOW), Map.of(), false));
 
         // when
         ShipmentPickupPage page = open(one.key(), BACK);
@@ -139,7 +140,7 @@ class ShipmentPickupControllerTest {
     void theRequestedGroupIsShownWithItsPackagesAndTheWindowsOfTheNextFourDays() {
         // given
         when(pickupService.groups(STORE_ID)).thenReturn(List.of(DHL, DPD));
-        when(pickupService.pageWindows(eq(store), eq("furgonetka"), any(), eq(List.of("1", "2")), eq(4))).thenReturn(new ShipmentPickupService.PageWindows(List.of(WINDOW), Map.of()));
+        when(pickupService.pageWindows(eq(store), eq("furgonetka"), any(), eq(List.of("1", "2")), eq(4))).thenReturn(new ShipmentPickupService.PageWindows(List.of(WINDOW), Map.of(), false));
 
         // when
         ShipmentPickupPage page = open(DPD.key(), BACK);
@@ -397,6 +398,38 @@ class ShipmentPickupControllerTest {
     }
 
     @Test
+    void aCarrierThatSetsThePickupTimeItselfIsOrderedWithoutAWindow() {
+        // given
+        when(pickupService.groups(STORE_ID)).thenReturn(List.of(DPD));
+        when(pickupService.ordersWithoutWindow(eq(store), eq("furgonetka"), any(), eq(List.of("1")))).thenReturn(true);
+        when(pickupService.order(any(), any(), any(), anyList(), any())).thenReturn(PickupStart.started());
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        // when
+        String view = controller.order(DPD.key(), List.of("1"), null, BACK, redirect, POLISH);
+
+        // then
+        assertThat(view).isEqualTo("redirect:" + BACK);
+        verify(pickupService).order(eq(store), eq("furgonetka"), any(), anyList(), isNull());
+        assertThat(redirect.getFlashAttributes().get("pickupError")).isNull();
+    }
+
+    @Test
+    void thePageSaysWhenTheCarrierSetsThePickupTimeItself() {
+        // given
+        when(pickupService.groups(STORE_ID)).thenReturn(List.of(DPD));
+        when(pickupService.pageWindows(any(), any(), any(), any(), eq(4)))
+                .thenReturn(new ShipmentPickupService.PageWindows(List.of(), Map.of(), true));
+
+        // when
+        ShipmentPickupPage page = open(DPD.key(), BACK);
+
+        // then
+        assertThat(page.withoutWindow()).isTrue();
+        assertThat(page.canOrder()).isTrue();
+    }
+
+    @Test
     void aFormErrorIsShownOnThePage() {
         // given
         when(pickupService.groups(STORE_ID)).thenReturn(List.of(DPD));
@@ -475,7 +508,7 @@ class ShipmentPickupControllerTest {
         // given: package 2 was booked in the provider's panel, so the carrier gives no windows for it
         when(pickupService.groups(STORE_ID)).thenReturn(List.of(DPD));
         when(pickupService.pageWindows(eq(store), eq("furgonetka"), any(), eq(List.of("1", "2")), eq(4))).thenReturn(
-                new ShipmentPickupService.PageWindows(List.of(WINDOW), Map.of("2", "Przesyłka została już zamówiona")));
+                new ShipmentPickupService.PageWindows(List.of(WINDOW), Map.of("2", "Przesyłka została już zamówiona"), false));
 
         // when
         ShipmentPickupPage page = open(DPD.key(), BACK);

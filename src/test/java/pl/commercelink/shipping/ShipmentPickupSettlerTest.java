@@ -13,6 +13,7 @@ import pl.commercelink.orders.OrderLifecycleEventPublisher;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.orders.Shipment;
 import pl.commercelink.orders.ShipmentPickup;
+import pl.commercelink.shipping.api.PickupWindow;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.starter.dynamodb.OptimisticLockingExecutor;
 import pl.commercelink.testsupport.OptimisticLockingExecutorMocks;
@@ -80,7 +81,7 @@ class ShipmentPickupSettlerTest {
     @Test
     void orderedPickupLandsOnEveryRowOfThePackage() {
         // when
-        settler.ordered(request("cmd-1"), "20261006800071");
+        settler.ordered(request("cmd-1"), "20261006800071", null);
 
         // then
         assertThat(order.getShipments()).allMatch(s -> s.getPickup().isOrdered()
@@ -99,7 +100,7 @@ class ShipmentPickupSettlerTest {
                 .date("2026-10-07").from("09:00").to("17:00").token("h").attempt(1).build();
 
         // when
-        settler.ordered(request, "20261006800071", List.of("1"));
+        settler.ordered(request, "20261006800071", null, List.of("1"));
 
         // then
         assertThat(order.getShipments().get(0).getPickup().isOrdered()).isTrue();
@@ -113,7 +114,7 @@ class ShipmentPickupSettlerTest {
         // when
         List<String> warnings;
         try (CapturedLogs logs = CapturedLogs.of(ShipmentPickupSettler.class)) {
-            settler.ordered(request("cmd-old"), "x");
+            settler.ordered(request("cmd-old"), "x", null);
             warnings = logs.warnings();
         }
 
@@ -155,11 +156,46 @@ class ShipmentPickupSettlerTest {
         ShipmentPickupCheckRequest request = request("cmd-1").toBuilder().targets(List.of(target)).build();
 
         // when
-        settler.ordered(request, "P-7");
+        settler.ordered(request, "P-7", null);
 
         // then
         verify(warehouseOwner).onPickupSettled(eq("store-1"), eq("furgonetka"), eq(target),
                 argThat(p -> p.isOrdered() && "P-7".equals(p.getPickupId()) && "2026-10-07".equals(p.getWindow().getDate())));
+    }
+
+    @Test
+    void anOwnerWithoutStoredShipmentsLearnsOfAPickupOrderedWithoutAWindow() {
+        // given
+        PickupTarget target = new PickupTarget(ShipmentOwnerType.WAREHOUSE, null, "7", "W-7");
+        when(warehouseOwner.applyPickup(eq("store-1"), any(), any(), any())).thenReturn(1);
+        ShipmentPickupCheckRequest request = ShipmentPickupCheckRequest.builder().storeId("store-1")
+                .provider("furgonetka").commandId("cmd-1").targets(List.of(target)).attempt(1).build();
+
+        // when
+        settler.ordered(request, "P-7", null);
+
+        // then
+        verify(warehouseOwner).onPickupSettled(eq("store-1"), eq("furgonetka"), eq(target),
+                argThat(p -> p.isBookedByCarrier() && "P-7".equals(p.getPickupId())));
+    }
+
+    @Test
+    void aPickupOrderedWithoutAWindowIsStoredWithTheOneTheCarrierSet() {
+        // given
+        order.getShipments().forEach(s -> s.setPickup(ShipmentPickup.pendingWithoutWindow("cmd-1", LocalDateTime.now())));
+        ShipmentPickupCheckRequest request = request("cmd-1").toBuilder().date(null).from(null).to(null).token(null)
+                .build();
+
+        // when
+        settler.ordered(request, "1014314455",
+                new PickupWindow(LocalDate.of(2026, 12, 4), LocalTime.of(9, 0), LocalTime.of(15, 0), null));
+
+        // then
+        ShipmentPickup pickup = order.getShipments().get(0).getPickup();
+        assertThat(pickup.isOrdered()).isTrue();
+        assertThat(pickup.getPickupId()).isEqualTo("1014314455");
+        assertThat(pickup.getWindow().getDate()).isEqualTo("2026-12-04");
+        assertThat(pickup.getWindow().getTo()).isEqualTo("15:00");
     }
 
     @Test
@@ -172,7 +208,7 @@ class ShipmentPickupSettlerTest {
                 .targets(List.of(warehouse, new PickupTarget(ShipmentOwnerType.ORDER, "order-1", "1", "A"))).build();
 
         // when
-        settler.ordered(request, "P-7");
+        settler.ordered(request, "P-7", null);
 
         // then
         assertThat(order.getShipments()).allMatch(s -> s.getPickup().isOrdered());
