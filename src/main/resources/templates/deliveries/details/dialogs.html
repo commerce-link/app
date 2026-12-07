@@ -224,6 +224,36 @@
         </dialog>
     </th:block>
 
+    <th:block th:if="${page.items().anyPriceChange()}">
+        <dialog class="cl-dialog is-form" id="price-dialog" aria-labelledby="price-dialog-title" th:with="pp=${page.dialogs().priceProduct()}"
+                th:attr="open=${page.openDialog() == 'price'} ? 'open' : null">
+            <form method="post" th:action="@{${page.links().updateItemPrice()}}">
+                <input type="hidden" name="deliveryId" th:value="${page.deliveryId()}">
+                <input type="hidden" name="ean" id="price-ean" th:value="${pp != null} ? ${pp.ean()} : ''">
+                <h2 class="cl-dialog-title" id="price-dialog-title" th:text="#{deliveries.details.price.title}"></h2>
+                <div class="cl-dialog-body">
+                    <dl class="cl-kv">
+                        <div><dt th:text="#{deliveries.details.qty.product}"></dt><dd id="price-name" th:text="${pp != null} ? ${pp.name()} : ''"></dd></div>
+                        <div><dt th:text="#{deliveries.details.qty.codes}"></dt><dd id="price-codes"
+                                th:text="${pp == null} ? '' : (${pp.ean() != null} ? ${pp.ean() + ' · ' + pp.mfn()} : ${pp.mfn()})"></dd></div>
+                    </dl>
+                    <div class="cl-form-grid cl-card-grid">
+                        <div class="cl-span-2 cl-field">
+                            <label class="cl-label" for="unitCost" th:text="#{deliveries.details.price.field}"></label>
+                            <input class="cl-input" type="number" step="0.01" min="0" id="unitCost" name="unitCost" required
+                                   th:attr="value=${pp != null} ? ${pp.unitCostInput()} : ''">
+                        </div>
+                    </div>
+                    <p class="cl-dialog-effect" th:text="#{deliveries.details.price.effect}"></p>
+                </div>
+                <div class="cl-dialog-actions">
+                    <button type="submit" class="cl-button is-primary" th:text="#{deliveries.details.price.submit}"></button>
+                    <button type="button" class="cl-button" data-cl-dialog-close th:text="#{general.cancel}"></button>
+                </div>
+            </form>
+        </dialog>
+    </th:block>
+
     <th:block th:if="${page.terms().edit().visible()}">
         <dialog class="cl-dialog is-form" id="terms-dialog" aria-labelledby="terms-dialog-title"
                 th:attr="open=${page.openDialog() == 'terms'} ? 'open' : null">

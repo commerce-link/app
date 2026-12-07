@@ -176,6 +176,17 @@
                         <span class="cl-menu-reason" th:text="#{${product.changeQty().reasonKey()}}"></span>
                     </button>
                 </li>
+                <li th:if="${product.changePrice().visible()}">
+                    <a th:if="${product.changePrice().enabled()}" class="cl-menu-item" th:href="@{${product.priceHref()}}"
+                       data-cl-dialog-open="price-dialog"
+                       th:attr="data-name=${product.name()}, data-ean=${product.ean()}, data-mfn=${product.mfn()},
+                                data-unit-cost=${product.unitCostInput()}"
+                       th:text="#{deliveries.details.items.changePrice}"></a>
+                    <button th:unless="${product.changePrice().enabled()}" type="button" class="cl-menu-item" aria-disabled="true">
+                        <span th:text="#{deliveries.details.items.changePrice}"></span>
+                        <span class="cl-menu-reason" th:text="#{${product.changePrice().reasonKey()}}"></span>
+                    </button>
+                </li>
                 <li th:if="${product.historyHref() != null}"><a class="cl-menu-item" th:href="@{${product.historyHref()}}"
                                                                  th:text="#{deliveries.details.items.history}"></a></li>
             </ul>

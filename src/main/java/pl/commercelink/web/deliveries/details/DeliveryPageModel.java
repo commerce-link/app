@@ -93,11 +93,16 @@ public record DeliveryPageModel(String deliveryId, String shortId, boolean super
         public boolean anyQtyChange() {
             return products.stream().anyMatch(product -> product.changeQty().enabled());
         }
+
+        public boolean anyPriceChange() {
+            return products.stream().anyMatch(product -> product.changePrice().enabled());
+        }
     }
 
     public record ProductRow(String name, String ean, String mfn, int receivedQty, int orderedQty, boolean complete,
-                             String value, String unitCost, int minQty, ActionState changeQty, String qtyHref,
-                             String historyHref, boolean menu, List<AllocationRow> allocations) {
+                             String value, String unitCost, String unitCostInput, int minQty, ActionState changeQty,
+                             String qtyHref, ActionState changePrice, String priceHref, String historyHref, boolean menu,
+                             List<AllocationRow> allocations) {
 
         /** The ids of the allocation rows the product's toggle shows and hides (aria-controls takes a list). */
         public String allocationIds() {
@@ -247,12 +252,13 @@ public record DeliveryPageModel(String deliveryId, String shortId, boolean super
 
     /**
      * Values the dialogs start from: the suggested date of a manual confirmation, the shipment the customer chose,
-     * the waiting allocations "Odbierz całość" lists, and the product whose quantity dialog is open without JavaScript.
+     * the waiting allocations "Odbierz całość" lists, and the product whose quantity or price dialog is open without
+     * JavaScript.
      */
     public record Dialogs(String suggestedEstimatedDeliveryAt, String externalId, List<String> carrierOptions,
                           String shipmentType, String carrier, String collectionPoint, String shippedAtDefault,
-                          String splitDate, List<PendingLine> pending, ProductRow qtyProduct, int receivedCount,
-                          int allocationCount) {
+                          String splitDate, List<PendingLine> pending, ProductRow qtyProduct, ProductRow priceProduct,
+                          int receivedCount, int allocationCount) {
     }
 
     public record PendingLine(String productName, int qty, boolean warehouse, String orderShortId, String customer)

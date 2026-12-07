@@ -269,6 +269,50 @@ class DeliveryItemsFactoryTest {
     }
 
     @Test
+    void changingThePriceExplainsWhyItIsGreyed() {
+        // given
+        Delivery withDocument = withGoodsReceipt(warehouse());
+        Delivery partly = partlyReceived(warehouse());
+        Delivery somePieces = withAllocations(warehouse(),
+                warehouseAllocation("Samsung MirageDrive 2TB NVMe", "5900000000006", "MFN-MIRAGE-01", 635.0, 1),
+                warehouseAllocation("Samsung MirageDrive 2TB NVMe", "5900000000006", "MFN-MIRAGE-01", 635.0, 2));
+        somePieces.getAllocations().get(0).setInAllocation(false);
+        Delivery ordering = withStatus(warehouse(), DeliveryOrderStatus.ORDER_PENDING);
+
+        // when / then
+        assertThat(items(withDocument, ADMIN).products().get(0).changePrice()).isEqualTo(ActionState.off("deliveries.details.reason.documents"));
+        assertThat(items(received(warehouse()), ADMIN).products().get(1).changePrice()).isEqualTo(ActionState.off("deliveries.details.reason.allReceived"));
+        assertThat(items(partly, ADMIN).products().get(0).changePrice()).isEqualTo(ActionState.off("deliveries.details.reason.allReceived"));
+        assertThat(items(somePieces, ADMIN).products().get(0).changePrice()).isEqualTo(ActionState.off("deliveries.details.reason.partlyReceived"));
+        assertThat(items(ordering, ADMIN).products().get(0).changePrice()).isEqualTo(ActionState.off("deliveries.details.reason.ordering"));
+        assertThat(items(partly, ADMIN).products().get(1).changePrice()).isEqualTo(ActionState.on());
+    }
+
+    @Test
+    void thePriceDialogOpensWithTheProductAndItsUnitCost() {
+        // given
+        Delivery delivery = withAllocations(warehouse(),
+                warehouseAllocation("Samsung MirageDrive 2TB NVMe", "5900000000006", "MFN-MIRAGE-01", 635.456, 2));
+
+        // when
+        DeliveryPageModel.ProductRow ssd = items(delivery, ADMIN).products().get(0);
+
+        // then
+        assertThat(ssd.priceHref())
+                .isEqualTo("/dashboard/deliveries/details?deliveryId=" + DELIVERY_ID + "&open=price&ean=5900000000006#price-dialog");
+        assertThat(ssd.unitCostInput()).isEqualTo("635.46");
+    }
+
+    @Test
+    void onlyTheStoreAdminAndTheSuperAdminChangeThePriceOfAWarehouseDelivery() {
+        // when / then
+        assertThat(items(warehouse(), ADMIN).products().get(0).changePrice()).isEqualTo(ActionState.on());
+        assertThat(items(warehouse(), SUPER_ADMIN).products().get(0).changePrice()).isEqualTo(ActionState.on());
+        assertThat(items(warehouse(), USER).products().get(0).changePrice().visible()).isFalse();
+        assertThat(items(dropship(), ADMIN).products().get(0).changePrice().visible()).isFalse();
+    }
+
+    @Test
     void preselectedAllocationsAreCheckedOnlyWhenTheyCanBe() {
         // given
         Delivery delivery = partlyReceived(warehouse());
