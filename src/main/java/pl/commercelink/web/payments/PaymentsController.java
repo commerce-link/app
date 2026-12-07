@@ -7,7 +7,7 @@ import org.springframework.ui.Model;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.web.orders.OrderLabels;

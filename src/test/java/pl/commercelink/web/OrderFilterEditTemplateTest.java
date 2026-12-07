@@ -2,10 +2,10 @@ package pl.commercelink.web;
 
 import org.junit.jupiter.api.Test;
 import pl.commercelink.orders.OrderListService;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.orders.filters.CustomerType;
 import pl.commercelink.orders.filters.ShippingDue;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.web.dtos.OrderFilterForm;
 import pl.commercelink.web.settings.SettingsTemplateRenderer;
 

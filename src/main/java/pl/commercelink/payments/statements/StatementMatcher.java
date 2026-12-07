@@ -5,8 +5,8 @@ import pl.commercelink.documents.Document;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShippingDetails;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.PayoutChannel;
 
 import java.math.BigDecimal;

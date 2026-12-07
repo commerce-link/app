@@ -2,7 +2,7 @@ package pl.commercelink.web.payments;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.util.LinkedMultiValueMap;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.util.List;
 

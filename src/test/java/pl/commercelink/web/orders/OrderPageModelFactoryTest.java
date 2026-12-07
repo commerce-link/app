@@ -1,6 +1,7 @@
 package pl.commercelink.web.orders;
 
 import pl.commercelink.externaloffers.ExternalOfferResolver;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.shipping.ShippingIntegrationNamesFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,6 @@ import pl.commercelink.orders.OrderSource;
 import pl.commercelink.orders.OrderSourceType;
 import pl.commercelink.orders.OrderStatus;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.Shipment;
 import pl.commercelink.orders.ShipmentCarrierOptions;
 import pl.commercelink.orders.ShipmentCreationState;

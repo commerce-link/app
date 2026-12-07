@@ -88,7 +88,7 @@ public class Checkout {
 
         Basket basket = createBasket(req, store, results, providerName);
 
-        return new CheckoutResponse(createPaymentLink(store, basket, null, providerName));
+        return new CheckoutResponse(keepPaymentSource(basket, createPaymentLink(store, basket, null, providerName)));
     }
 
     public CheckoutResponse create(String storeId, String basketId, String paymentOptionId) {
@@ -96,8 +96,17 @@ public class Checkout {
         Basket basket = basketsRepository.findById(storeId, basketId).orElseThrow(() -> new IllegalStateException("Basket not found"));
 
         String offerUrl = basket.createOfferUrl(appDomain);
+        String providerName = paymentProviderName(store, paymentOptionId);
 
-        return new CheckoutResponse(createPaymentLink(store, basket, offerUrl, paymentProviderName(store, paymentOptionId)));
+        return new CheckoutResponse(keepPaymentSource(basket, createPaymentLink(store, basket, offerUrl, providerName)));
+    }
+
+    // the link says how it is paid, so a gateway taking several methods can answer per link; the basket keeps the
+    // one of the last link handed out
+    private PaymentLink keepPaymentSource(Basket basket, PaymentLink paymentLink) {
+        basket.setPaymentSource(paymentLink.paymentSource());
+        basketsRepository.save(basket);
+        return paymentLink;
     }
 
     private PaymentLink createPaymentLink(Store store, Basket basket, String cancelUrlOverride, String providerName) {

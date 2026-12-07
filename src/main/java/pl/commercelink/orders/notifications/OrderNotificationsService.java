@@ -3,6 +3,7 @@ package pl.commercelink.orders.notifications;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import pl.commercelink.documents.DocumentType;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.starter.email.EmailClient;
 import pl.commercelink.starter.email.EmailNotification;
 import pl.commercelink.orders.*;

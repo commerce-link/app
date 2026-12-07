@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.shipping.AbstractShippingController;
 import pl.commercelink.shipping.AllegroShipmentFormCheck;
 import pl.commercelink.shipping.ShipmentCreationReconciler;

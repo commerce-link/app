@@ -3,6 +3,7 @@ package pl.commercelink.orders;
 import com.amazonaws.services.dynamodbv2.datamodeling.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.format.annotation.DateTimeFormat;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.starter.dynamodb.DynamoDbLocalDateConverter;
 
 import java.math.BigDecimal;

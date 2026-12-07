@@ -3,6 +3,7 @@ package pl.commercelink.orders.filters;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.Payment;
 import pl.commercelink.orders.Shipment;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.time.LocalDate;
 import java.util.Arrays;

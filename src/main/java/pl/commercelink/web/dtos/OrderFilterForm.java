@@ -2,6 +2,7 @@ package pl.commercelink.web.dtos;
 
 import pl.commercelink.orders.filters.model.OrderFilterCondition;
 import pl.commercelink.orders.filters.OrderFilterField;
+import pl.commercelink.payments.api.PaymentSource;
 
 import java.util.LinkedList;
 import java.util.List;

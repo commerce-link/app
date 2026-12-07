@@ -2,7 +2,7 @@ package pl.commercelink.web;
 
 import org.junit.jupiter.api.Test;
 import pl.commercelink.orders.PaymentDirection;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.web.orders.OrderLabels;
 import pl.commercelink.web.settings.SettingsTemplateRenderer;
 

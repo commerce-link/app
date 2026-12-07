@@ -140,7 +140,7 @@ class CheckoutDiscountTest {
         verify(paymentProvider).createPaymentLink(paymentRequest.capture());
         assertThat(paymentRequest.getValue().lineItems()).extracting(PaymentLineItem::amount, PaymentLineItem::quantity)
                 .containsExactly(tuple(90000, 1), tuple(18000, 1));
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountCode()).isEqualTo(CODE);
         assertThat(savedBasket.getValue().getDiscountAmount()).isEqualTo(120.00);
     }
@@ -152,7 +152,7 @@ class CheckoutDiscountTest {
 
         // then
         verify(discountCodesRepository, never()).find(any(), any());
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountCode()).isNull();
         assertThat(savedBasket.getValue().getBasketItems()).extracting(BasketItem::getUnitPrice).containsExactly(1000.0);
     }
@@ -175,7 +175,7 @@ class CheckoutDiscountTest {
         verify(paymentProvider).createPaymentLink(paymentRequest.capture());
         assertThat(paymentRequest.getValue().lineItems()).extracting(PaymentLineItem::amount, PaymentLineItem::quantity)
                 .containsExactly(tuple(90000, 1), tuple(18000, 1));
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountCode()).isNull();
         assertThat(savedBasket.getValue().getDiscountAmount()).isEqualTo(120.00);
     }
@@ -225,7 +225,7 @@ class CheckoutDiscountTest {
 
         // then
         verify(paymentProviderFactory).get(store, OTHER_PROVIDER);
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountCode()).isEqualTo(CODE);
     }
 
@@ -287,7 +287,7 @@ class CheckoutDiscountTest {
         assertThat(paymentRequest.getValue().lineItems()).extracting(PaymentLineItem::amount, PaymentLineItem::quantity)
                 .containsExactly(tuple(96154, 2), tuple(19231, 3), tuple(10000, 1));
         assertThat(paymentRequest.getValue().shippingItem().amount()).isEqualTo(1500);
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountAmount()).isEqualTo(99.99);
         assertThat(charged(paymentRequest.getValue()))
                 .isEqualTo(270_000 - 9_999 + 1_500)
@@ -310,7 +310,7 @@ class CheckoutDiscountTest {
         verify(paymentProvider).createPaymentLink(paymentRequest.capture());
         assertThat(paymentRequest.getValue().lineItems()).extracting(PaymentLineItem::amount, PaymentLineItem::quantity)
                 .containsExactly(tuple(90000, 2), tuple(19616, 3), tuple(10000, 1));
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountCode()).isNull();
         assertThat(savedBasket.getValue().getDiscountAmount()).isEqualTo(211.52);
         assertThat(charged(paymentRequest.getValue()))
@@ -331,7 +331,7 @@ class CheckoutDiscountTest {
         verify(paymentProvider).createPaymentLink(paymentRequest.capture());
         assertThat(paymentRequest.getValue().lineItems()).extracting(PaymentLineItem::amount, PaymentLineItem::quantity)
                 .containsExactly(tuple(198000, 1), tuple(10000, 1));
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getDiscountAmount()).isEqualTo(220.00);
         assertThat(charged(paymentRequest.getValue())).isEqualTo(230_000 - 22_000);
     }
@@ -342,7 +342,7 @@ class CheckoutDiscountTest {
         checkout.create(STORE_ID, request(validRequest(line("pim-gpu", 1, true), line("pim-ram", 0, true), line("pim-srv", -1, true))));
 
         // then
-        verify(basketsRepository).save(savedBasket.capture());
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
         assertThat(savedBasket.getValue().getBasketItems()).extracting(BasketItem::getId).containsExactly("pim-gpu");
         verify(paymentProvider).createPaymentLink(paymentRequest.capture());
         assertThat(paymentRequest.getValue().lineItems()).extracting(PaymentLineItem::amount, PaymentLineItem::quantity)

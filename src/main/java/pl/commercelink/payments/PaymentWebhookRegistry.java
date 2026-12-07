@@ -12,7 +12,7 @@ import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrdersManager;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.api.PaymentWebhookResult;
 import pl.commercelink.provider.EventBindingRegistrar;
 import pl.commercelink.stores.Store;
@@ -71,7 +71,7 @@ public class PaymentWebhookRegistry {
 
         Order.Builder orderBuilder = new Order.Builder(store, basket)
                 .withOrderId(basket.getBasketId())
-                .withPayment(new Payment(result.reference(), providerName, PaymentSource.OnlinePayment, 0, result.fee()));
+                .withPayment(new Payment(result.reference(), providerName, paymentSourceOf(basket), 0, result.fee()));
 
         basket.resolveDeliveryOption(store).ifPresent(opt ->
                 orderBuilder.withShipmentType(opt.getType())
@@ -103,5 +103,10 @@ public class PaymentWebhookRegistry {
             log.error("Order {} was paid in inactive store {}: its owner cannot handle it in the read-only dashboard",
                     order.getOrderId(), store.getStoreId());
         }
+    }
+
+    // a basket whose payment link was handed out before baskets kept the source has none
+    private static PaymentSource paymentSourceOf(Basket basket) {
+        return basket.getPaymentSource() != null ? basket.getPaymentSource() : PaymentSource.OnlinePayment;
     }
 }

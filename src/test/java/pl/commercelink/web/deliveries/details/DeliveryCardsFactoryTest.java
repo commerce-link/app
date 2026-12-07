@@ -12,9 +12,9 @@ import pl.commercelink.orders.Payment;
 import pl.commercelink.orders.PaymentDirection;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.orders.Shipment;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.event.Event;
 import pl.commercelink.orders.event.EventType;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.stores.ConnectionMode;
 
 import java.time.LocalDate;

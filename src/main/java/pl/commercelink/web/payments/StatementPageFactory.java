@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.orders.Payment;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.payments.statements.Allocation;
 import pl.commercelink.payments.statements.BankOperation;
 import pl.commercelink.payments.statements.MatchKind;

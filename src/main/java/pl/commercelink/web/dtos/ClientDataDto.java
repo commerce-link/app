@@ -1,9 +1,9 @@
 package pl.commercelink.web.dtos;
 
 import pl.commercelink.orders.BillingDetails;
-import pl.commercelink.orders.PaymentSource;
 import pl.commercelink.orders.ShipmentType;
 import pl.commercelink.orders.ShippingDetails;
+import pl.commercelink.payments.api.PaymentSource;
 
 public class ClientDataDto {
 

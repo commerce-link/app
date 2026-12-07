@@ -25,7 +25,7 @@ import pl.commercelink.inventory.deliveries.DeliveryReceptionService;
 import pl.commercelink.inventory.deliveries.InvoiceLinkingService;
 import pl.commercelink.inventory.deliveries.InvoiceSyncPreviewBuilder;
 import pl.commercelink.inventory.deliveries.InvoiceSyncService;
-import pl.commercelink.orders.PaymentSource;
+import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.starter.util.OperationResult;
 import pl.commercelink.web.dtos.AddPaymentForm;
