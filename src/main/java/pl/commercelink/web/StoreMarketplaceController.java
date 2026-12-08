@@ -166,7 +166,8 @@ public class StoreMarketplaceController {
         }
         MarketplaceSettingsForm form = MarketplaceSettingsForm.of(
                 IntegrationSettingsForm.from(name, marketplaces.storedSettings(store, name), marketplaces.fieldsOf(name)),
-                existing.getOrdersImportSchedule(), existing.getReturnsImportSchedule());
+                existing.getOrdersImportSchedule(), existing.getReturnsImportSchedule(),
+                existing.isOrdersPaidOnImport());
         return render(store, existing, form, Map.of(), null, model, locale);
     }
 
@@ -198,7 +199,7 @@ public class StoreMarketplaceController {
         if (errors.isEmpty()) {
             boolean supportsReturns = marketplaces.descriptor(name).supportsReturns();
             ConnectionUpdateResult result = marketplaces.save(store, name, form.toConfiguration(fields),
-                    form.ordersSchedule(), supportsReturns ? form.returnsSchedule() : null);
+                    form.ordersSchedule(), supportsReturns ? form.returnsSchedule() : null, form.isOrdersPaidOnImport());
             if (result.hasErrors()) {
                 // The service rolled the secret and the schedules back; its own checks match the form's, so this is
                 // an AWS failure rather than something the operator can correct in a field.

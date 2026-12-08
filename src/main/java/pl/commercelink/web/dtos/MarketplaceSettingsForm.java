@@ -24,13 +24,16 @@ public class MarketplaceSettingsForm extends IntegrationSettingsForm {
     public static final String RETURNS = "returns";
 
     private Map<String, String> schedules = new HashMap<>();
+    private boolean ordersPaidOnImport;
 
-    public static MarketplaceSettingsForm of(IntegrationSettingsForm settings, String ordersSchedule, String returnsSchedule) {
+    public static MarketplaceSettingsForm of(IntegrationSettingsForm settings, String ordersSchedule, String returnsSchedule,
+                                             boolean ordersPaidOnImport) {
         MarketplaceSettingsForm form = new MarketplaceSettingsForm();
         form.setProviderName(settings.getProviderName());
         form.setSettings(settings.getSettings());
         form.schedules.put(scheduleKey(settings.getProviderName(), ORDERS), ordersSchedule);
         form.schedules.put(scheduleKey(settings.getProviderName(), RETURNS), returnsSchedule);
+        form.ordersPaidOnImport = ordersPaidOnImport;
         return form;
     }
 

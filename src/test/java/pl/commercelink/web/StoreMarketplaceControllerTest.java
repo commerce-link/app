@@ -36,6 +36,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -100,7 +101,7 @@ class StoreMarketplaceControllerTest {
     void addingAMarketplaceConnectedWithKeysSavesSettingsAndScheduleAndReturnsToTheList() {
         // given
         Store store = store("store-1");
-        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any())).thenReturn(OK);
+        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean())).thenReturn(OK);
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
         // when
@@ -111,7 +112,7 @@ class StoreMarketplaceControllerTest {
         // then
         // CS-Cart imports no returns, so its returns schedule is neither validated nor saved
         verify(connectionService).connectOrUpdate(eq(store), eq("CsCart"),
-                eq(Map.of("apiUrl", "https://sklep.pl", "apiKey", "k")), eq(EVERY_30_MINUTES), isNull());
+                eq(Map.of("apiUrl", "https://sklep.pl", "apiKey", "k")), eq(EVERY_30_MINUTES), isNull(), anyBoolean());
         assertThat(view).isEqualTo("redirect:/dashboard/store/marketplaces");
         assertThat(redirect.getFlashAttributes().get(SettingsFlash.SAVED_MESSAGE)).isEqualTo("Dodano CS-Cart Multi-Vendor.");
     }
@@ -121,7 +122,7 @@ class StoreMarketplaceControllerTest {
     void addingAMarketplaceConnectedOnItsOwnPageGoesOnToConnectTheAccount() {
         // given
         Store store = store("store-1");
-        when(connectionService.connectOrUpdate(any(), eq("Allegro"), anyMap(), any(), any())).thenAnswer(call -> {
+        when(connectionService.connectOrUpdate(any(), eq("Allegro"), anyMap(), any(), any(), anyBoolean())).thenAnswer(call -> {
             store.connectMarketplace("Allegro", true);
             return OK;
         });
@@ -149,7 +150,7 @@ class StoreMarketplaceControllerTest {
                 model, PL, new RedirectAttributesModelMap(), new MockHttpServletRequest(), response);
 
         // then
-        verify(connectionService, never()).connectOrUpdate(any(), anyString(), anyMap(), any(), any());
+        verify(connectionService, never()).connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean());
         assertThat(view).isEqualTo("store-marketplace :: marketplaceForm");
         assertThat(response.getStatus()).isEqualTo(422);
         assertThat(model.getAttribute("errors")).isEqualTo(Map.of("setting-CsCart-apiKey", "integration.setting.required"));
@@ -171,7 +172,7 @@ class StoreMarketplaceControllerTest {
                 new MockHttpServletResponse());
 
         // then
-        verify(connectionService, never()).connectOrUpdate(any(), anyString(), anyMap(), any(), any());
+        verify(connectionService, never()).connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean());
         assertThat(model.getAttribute("errors"))
                 .isEqualTo(Map.of("schedule-Allegro-returns", "store.marketplace.schedule.tooFrequent"));
     }
@@ -197,11 +198,44 @@ class StoreMarketplaceControllerTest {
     }
 
     @Test
+    void savingPassesTheTickedPaidOnImportCheckbox() {
+        // given
+        Store store = store("store-1");
+        store.getMarketplaces().add(new MarketplaceIntegration("CsCart"));
+        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean())).thenReturn(OK);
+        MarketplaceSettingsForm form = form("CsCart", Map.of("CsCart.apiUrl", "https://sklep.pl", "CsCart.apiKey", "k"), "", "");
+        form.setOrdersPaidOnImport(true);
+
+        // when
+        controller.updateMarketplace("CsCart", form, null, new ExtendedModelMap(), PL, new RedirectAttributesModelMap(),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        // then
+        verify(connectionService).connectOrUpdate(eq(store), eq("CsCart"), anyMap(), isNull(), isNull(), eq(true));
+    }
+
+    @Test
+    void editingShowsTheStoredPaidOnImportFlag() {
+        // given
+        Store store = store("store-1");
+        MarketplaceIntegration integration = new MarketplaceIntegration("CsCart");
+        integration.setOrdersPaidOnImport(true);
+        store.getMarketplaces().add(integration);
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        // when
+        controller.editMarketplace("CsCart", model, PL);
+
+        // then
+        assertThat(((MarketplaceSettingsForm) model.getAttribute("form")).isOrdersPaidOnImport()).isTrue();
+    }
+
+    @Test
     void savingAnEditIgnoresAnotherMarketplaceNamedInTheForm() {
         // given
         Store store = store("store-1");
         store.getMarketplaces().add(new MarketplaceIntegration("CsCart"));
-        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any())).thenReturn(OK);
+        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean())).thenReturn(OK);
 
         // when
         controller.updateMarketplace("CsCart", form("Allegro", Map.of("CsCart.apiUrl", "https://sklep.pl",
@@ -209,7 +243,7 @@ class StoreMarketplaceControllerTest {
                 new MockHttpServletRequest(), new MockHttpServletResponse());
 
         // then
-        verify(connectionService).connectOrUpdate(eq(store), eq("CsCart"), anyMap(), isNull(), isNull());
+        verify(connectionService).connectOrUpdate(eq(store), eq("CsCart"), anyMap(), isNull(), isNull(), anyBoolean());
     }
 
     /** The adapter is gone: GET already went back to the list, POST failed with an NPE on the missing descriptor. */
@@ -225,7 +259,7 @@ class StoreMarketplaceControllerTest {
 
         // then
         assertThat(view).isEqualTo("redirect:/dashboard/store/marketplaces");
-        verify(connectionService, never()).connectOrUpdate(any(), anyString(), anyMap(), any(), any());
+        verify(connectionService, never()).connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -247,7 +281,7 @@ class StoreMarketplaceControllerTest {
     void aSaveTheServiceRolledBackIsShownAsAFailureNotAsSaved() {
         // given
         store("store-1");
-        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any()))
+        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean()))
                 .thenReturn(new ConnectionUpdateResult(List.of(ErrorMessage.of("store.marketplaces.error.update.failed"))));
         ExtendedModelMap model = new ExtendedModelMap();
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
@@ -319,7 +353,7 @@ class StoreMarketplaceControllerTest {
         // given
         authenticateAs(null, "SUPER_ADMIN");
         Store store = store("store-9");
-        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any())).thenReturn(OK);
+        when(connectionService.connectOrUpdate(any(), anyString(), anyMap(), any(), any(), anyBoolean())).thenReturn(OK);
         ExtendedModelMap model = new ExtendedModelMap();
 
         // when
@@ -331,7 +365,7 @@ class StoreMarketplaceControllerTest {
 
         // then
         assertThat(model.getAttribute("formAction")).isEqualTo("/dashboard/store/store-9/marketplaces/new");
-        verify(connectionService).connectOrUpdate(eq(store), eq("CsCart"), anyMap(), isNull(), isNull());
+        verify(connectionService).connectOrUpdate(eq(store), eq("CsCart"), anyMap(), isNull(), isNull(), anyBoolean());
         assertThat(view).isEqualTo("redirect:/dashboard/store/store-9/marketplaces");
     }
 

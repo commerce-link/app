@@ -17,6 +17,7 @@ import pl.commercelink.orders.*;
 import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.taxonomy.Categories;
 import pl.commercelink.starter.util.CountryCodeConverter;
+import pl.commercelink.stores.MarketplaceIntegration;
 import pl.commercelink.stores.Store;
 
 import java.math.BigDecimal;
@@ -109,11 +110,12 @@ public class MarketplaceOrderImporter {
                 .withBasketItems(basketItems)
                 .build();
 
+        PaymentSource paymentSource = resolvePaymentSource(marketplaceOrder.paymentType());
         Payment payment = new Payment(
                 marketplaceOrder.paymentTransactionId(),
                 "",
-                resolvePaymentSource(marketplaceOrder.paymentType()),
-                0,
+                paymentSource,
+                isPaidOnImport(store, marketplaceName, paymentSource) ? basket.getTotalPrice() : 0,
                 commission.doubleValue()
         );
 
@@ -148,6 +150,15 @@ public class MarketplaceOrderImporter {
                 .collect(Collectors.toList());
 
         return ordersManager.saveWithFulfilment(order, orderItems);
+    }
+
+    private static boolean isPaidOnImport(Store store, String marketplaceName, PaymentSource paymentSource) {
+        // cash on delivery is collected by the courier: the label takes its amount from what the order still owes
+        if (paymentSource == PaymentSource.CashOnDelivery) {
+            return false;
+        }
+        MarketplaceIntegration integration = store.getMarketplaceIntegration(marketplaceName);
+        return integration != null && integration.isOrdersPaidOnImport();
     }
 
     String carrierFor(String marketplaceName, String orderCarrierText) {

@@ -81,7 +81,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void connectsANewMarketplaceWithItsCredentialsAndSchedule() {
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), " 0/15 * * * ? * ", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), " 0/15 * * * ? * ", "", false);
 
         // then
         assertThat(result.hasErrors()).isFalse();
@@ -94,9 +94,21 @@ class MarketplaceConnectionServiceTest {
     }
 
     @Test
+    void storesWhetherOrdersComeInPaidAndClearsItOnTheNextSaveWithoutIt() {
+        // when
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", "", true);
+        boolean afterTicked = store.getMarketplaceIntegration("Empik").isOrdersPaidOnImport();
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", "", false);
+
+        // then
+        assertThat(afterTicked).isTrue();
+        assertThat(store.getMarketplaceIntegration("Empik").isOrdersPaidOnImport()).isFalse();
+    }
+
+    @Test
     void aDeviceAuthMarketplaceStartsAsAwaitingAuthorization() {
         // when
-        service.connectOrUpdate(store, "Allegro", Map.of("clientId", "id", "clientSecret", "s"), "", "");
+        service.connectOrUpdate(store, "Allegro", Map.of("clientId", "id", "clientSecret", "s"), "", "", false);
 
         // then
         assertThat(store.getMarketplaceIntegration("Allegro").isLoggedIn()).isFalse();
@@ -106,7 +118,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void aNewMarketplaceWithoutAScheduleStillGetsTheDefaultOne() {
         // when
-        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", "");
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", "", false);
 
         // then
         verify(ordersImportScheduler).apply("store-1", "Empik", null);
@@ -120,7 +132,7 @@ class MarketplaceConnectionServiceTest {
         when(providerFactory.loadConfiguration(store, "Empik")).thenReturn(Map.of("apiKey", "stored"));
 
         // when
-        service.connectOrUpdate(store, "Empik", Map.of("apiKey", ""), "", "");
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", ""), "", "", false);
 
         // then
         verify(ordersImportScheduler, never()).apply(any(), any(), any());
@@ -135,7 +147,7 @@ class MarketplaceConnectionServiceTest {
         when(providerFactory.loadConfiguration(store, "Empik")).thenReturn(Map.of("apiKey", "stored"));
 
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", ""), "0/15  * * * ? *", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", ""), "0/15  * * * ? *", "", false);
 
         // then
         assertThat(result.hasErrors()).isFalse();
@@ -153,7 +165,7 @@ class MarketplaceConnectionServiceTest {
         when(providerFactory.loadConfiguration(store, "Empik")).thenReturn(Map.of("apiKey", "stored"));
 
         // when
-        service.connectOrUpdate(store, "Empik", Map.of(), "   ", "");
+        service.connectOrUpdate(store, "Empik", Map.of(), "   ", "", false);
 
         // then
         verify(ordersImportScheduler).apply("store-1", "Empik", null);
@@ -163,7 +175,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void aBlankRequiredPasswordIsAnErrorOnlyWithoutAStoredSecret() {
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", ""), "", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", ""), "", "", false);
 
         // then
         assertThat(result.errors()).extracting(ErrorMessage::code)
@@ -176,7 +188,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void rejectsAScheduleBelowTheFloorWithoutTouchingAnything() {
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "0/2 * * * ? *", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "0/2 * * * ? *", "", false);
 
         // then
         assertThat(result.errors()).extracting(ErrorMessage::code)
@@ -190,7 +202,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void rejectsAnInvalidScheduleExpression() {
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "every 5 minutes", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "every 5 minutes", "", false);
 
         // then
         assertThat(result.errors()).extracting(ErrorMessage::code)
@@ -201,7 +213,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void rejectsAnUnknownMarketplace() {
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Ebay", Map.of(), "", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Ebay", Map.of(), "", "", false);
 
         // then
         assertThat(result.errors()).extracting(ErrorMessage::code).containsExactly("store.marketplaces.error.unknown");
@@ -290,7 +302,7 @@ class MarketplaceConnectionServiceTest {
         doThrow(new RuntimeException("dynamo down")).when(storesRepository).save(store);
 
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "0/15 * * * ? *", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "0/15 * * * ? *", "", false);
 
         // then
         assertThat(result.errors()).extracting(ErrorMessage::code).containsExactly("store.marketplaces.error.update.failed");
@@ -312,7 +324,7 @@ class MarketplaceConnectionServiceTest {
         doThrow(new RuntimeException("eventbridge down")).when(ordersImportScheduler).apply(any(), any(), any());
 
         // when
-        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "new"), "0/15 * * * ? *", "");
+        MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(store, "Empik", Map.of("apiKey", "new"), "0/15 * * * ? *", "", false);
 
         // then
         assertThat(result.hasErrors()).isTrue();
@@ -328,7 +340,7 @@ class MarketplaceConnectionServiceTest {
                 .thenReturn(new ProviderConfigurationManager.SecretSnapshot(false, null));
 
         // when
-        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "0/15 * * * ? *", "");
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "0/15 * * * ? *", "", false);
 
         // then
         verify(configurationManager, never()).restore(any(), anyString(), any());
@@ -357,7 +369,7 @@ class MarketplaceConnectionServiceTest {
     @Test
     void aNewMarketplaceGetsAReturnsScheduleTooAndAStoredCronIsKept() {
         // when
-        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", " 0 8 * * ? * ");
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", " 0 8 * * ? * ", false);
 
         // then
         verify(returnsImportScheduler).apply("store-1", "Empik", "0 8 * * ? *");
@@ -373,7 +385,7 @@ class MarketplaceConnectionServiceTest {
         when(providerFactory.loadConfiguration(store, "Empik")).thenReturn(Map.of("apiKey", "stored"));
 
         // when
-        service.connectOrUpdate(store, "Empik", Map.of(), "", "0 8 * * ? *");
+        service.connectOrUpdate(store, "Empik", Map.of(), "", "0 8 * * ? *", false);
 
         // then
         verify(returnsImportScheduler, never()).apply(any(), any(), any());
@@ -383,7 +395,7 @@ class MarketplaceConnectionServiceTest {
     void anInvalidReturnsScheduleIsReportedUnderItsOwnKey() {
         // when
         MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(
-                store, "Empik", Map.of("apiKey", "secret"), "", "0/2 * * * ? *");
+                store, "Empik", Map.of("apiKey", "secret"), "", "0/2 * * * ? *", false);
 
         // then
         assertThat(result.errors()).extracting(ErrorMessage::code)
@@ -401,7 +413,7 @@ class MarketplaceConnectionServiceTest {
         doThrow(new RuntimeException("dynamo down")).when(storesRepository).save(store);
 
         // when
-        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", "0 9 * * ? *");
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "secret"), "", "0 9 * * ? *", false);
 
         // then
         verify(returnsImportScheduler).restore("store-1", "Empik", Optional.of("cron(0 8 * * ? *)"));
@@ -446,7 +458,7 @@ class MarketplaceConnectionServiceTest {
     void aMarketplaceWithoutAReturnsApiGetsNoReturnsScheduleAndItsReturnsCronIsIgnored() {
         // when
         MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(
-                store, "Allegro", Map.of("clientId", "id", "clientSecret", "s"), "", "not a cron");
+                store, "Allegro", Map.of("clientId", "id", "clientSecret", "s"), "", "not a cron", false);
 
         // then
         assertThat(result.hasErrors()).isFalse();
@@ -499,7 +511,7 @@ class MarketplaceConnectionServiceTest {
 
         // when
         MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(
-                store, "Empik", Map.of("apiKey", "fresh"), "", "");
+                store, "Empik", Map.of("apiKey", "fresh"), "", "", false);
 
         // then
         assertThat(result.hasErrors()).isFalse();
@@ -515,7 +527,7 @@ class MarketplaceConnectionServiceTest {
         store.getMarketplaces().add(new MarketplaceIntegration("Allegro"));
 
         // when
-        service.connectOrUpdate(store, "Allegro", Map.of("clientId", "id", "clientSecret", "s"), "", "");
+        service.connectOrUpdate(store, "Allegro", Map.of("clientId", "id", "clientSecret", "s"), "", "", false);
 
         // then
         verify(notificationService, never()).resolve(any(), any(), any());
@@ -542,7 +554,7 @@ class MarketplaceConnectionServiceTest {
         doThrow(new RuntimeException("dynamo down")).when(storesRepository).save(store);
 
         // when
-        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "fresh"), "", "");
+        service.connectOrUpdate(store, "Empik", Map.of("apiKey", "fresh"), "", "", false);
         service.disconnect(store, "Empik");
 
         // then
@@ -557,7 +569,7 @@ class MarketplaceConnectionServiceTest {
 
         // when
         MarketplaceConnectionService.ConnectionUpdateResult result = service.connectOrUpdate(
-                store, "Empik", Map.of("apiKey", "fresh"), "", "");
+                store, "Empik", Map.of("apiKey", "fresh"), "", "", false);
 
         // then
         assertThat(result.hasErrors()).isFalse();
