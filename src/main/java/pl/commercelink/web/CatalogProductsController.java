@@ -52,6 +52,7 @@ import pl.commercelink.web.catalog.CatalogPaths;
 import pl.commercelink.web.catalog.CategoryFilter;
 import pl.commercelink.web.catalog.CategoryPageModel;
 import pl.commercelink.web.catalog.CategoryTypeLabels;
+import pl.commercelink.web.catalog.ProductPimLink;
 import pl.commercelink.web.catalog.ProductRow;
 import pl.commercelink.web.catalog.ProductStatus;
 import pl.commercelink.web.catalog.ProductsAddReview;
@@ -104,6 +105,7 @@ public class CatalogProductsController {
 
     private static final String PRODUCT_VIEW = "catalog/product";
     private static final String PRODUCT_FRAGMENT = PRODUCT_VIEW + " :: productForm";
+    private static final String PIM_LINK_FRAGMENT = PRODUCT_VIEW + " :: pimLink";
 
     /** The id of the product form: the key of an error that belongs to the whole form, so the summary links to it. */
     private static final String PRODUCT_FORM = "product-form";
@@ -126,6 +128,7 @@ public class CatalogProductsController {
     private final CatalogPlacement catalogPlacement;
     private final ProductsAddReview review;
     private final PimEntryRequester pimEntryRequester;
+    private final ProductPimLink pimLink;
 
     /**
      * Raised for the review form, whose list grows to one entry per selected proposal; Spring stops at 256 by default
@@ -507,6 +510,128 @@ public class CatalogProductsController {
                         currentFilter, model, locale));
     }
 
+    /**
+     * Links the product to the PIM entry whose id was typed. A form of its own, beside the product form: the id is
+     * never taken from a save of the product, and sending the id the product already has takes the entry's codes again.
+     */
+    @PostMapping("/dashboard/catalogs/{catalogId}/category/{categoryId}/products/{productId}/pim")
+    public String linkPimEntry(@PathVariable String catalogId, @PathVariable String categoryId,
+                               @PathVariable String productId,
+                               @RequestParam(required = false) String pimId,
+                               @RequestParam(required = false) String status,
+                               @RequestParam(required = false) String feature,
+                               @RequestParam(required = false) String filterLabel, @RequestParam(required = false) String q,
+                               @RequestHeader(value = SettingsPaths.ASYNC_HEADER, required = false) String requestedWith,
+                               Model model, Locale locale, RedirectAttributes redirectAttributes,
+                               HttpServletRequest request, HttpServletResponse response) {
+        ProductCatalog catalog = access.requireCatalog(storeId(), catalogId);
+        CategoryDefinition category = access.requireCategory(catalog, categoryId);
+        Product product = access.requireProduct(category, productId);
+        String refused = refuseAutomatic(category, catalogId, categoryId, locale, redirectAttributes);
+        if (refused != null) {
+            return refused;
+        }
+        boolean async = SettingsPaths.isAsync(requestedWith);
+        CategoryFilter currentFilter = CategoryFilter.of(status, feature, filterLabel, q);
+        // What the page shows if the link is refused: the product as saved, read before the link may change it.
+        ProductForm form = ProductForm.from(product);
+        String savedPimId = product.getPimId();
+        String error;
+        ProductPimLink.Outcome outcome = null;
+        try {
+            outcome = pimLink.link(storeId(), product, pimId);
+            error = outcome.error();
+        } catch (ConditionalCheckFailedException e) {
+            // Another save of this product got there first; nothing was written.
+            error = "product.conflict";
+        }
+        if (error != null) {
+            // As the product form answers: a refused value is 422 only for the script (the page is drawn again as
+            // 200 without it), a lost race always.
+            if (async || outcome == null) {
+                response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            }
+            product.setPimId(savedPimId);
+            String view = renderProduct(catalog, category, storesRepository.findById(storeId()), product, form,
+                    savedPimId, Map.of(), null, currentFilter, model, locale);
+            model.addAttribute("pimLink", pimLinkView(catalogId, categoryId, product, pimId, error));
+            return async ? PIM_LINK_FRAGMENT : view;
+        }
+        catalogPlacement.evict(storeId());
+        return pimLinkChanged(catalog, category, product, currentFilter,
+                messageSource.getMessage("product.pim.linked",
+                        new Object[]{product.getName(), outcome.entry().name()}, locale),
+                async, model, locale, redirectAttributes, request, response);
+    }
+
+    /** Unlinks the product: its codes stay and become editable, and a later save looks the PIM up by its EAN again. */
+    @PostMapping("/dashboard/catalogs/{catalogId}/category/{categoryId}/products/{productId}/pim/detach")
+    public String detachPimEntry(@PathVariable String catalogId, @PathVariable String categoryId,
+                                 @PathVariable String productId,
+                                 @RequestParam(required = false) String status,
+                                 @RequestParam(required = false) String feature,
+                                 @RequestParam(required = false) String filterLabel, @RequestParam(required = false) String q,
+                                 @RequestHeader(value = SettingsPaths.ASYNC_HEADER, required = false) String requestedWith,
+                                 Model model, Locale locale, RedirectAttributes redirectAttributes,
+                                 HttpServletRequest request, HttpServletResponse response) {
+        ProductCatalog catalog = access.requireCatalog(storeId(), catalogId);
+        CategoryDefinition category = access.requireCategory(catalog, categoryId);
+        Product product = access.requireProduct(category, productId);
+        String refused = refuseAutomatic(category, catalogId, categoryId, locale, redirectAttributes);
+        if (refused != null) {
+            return refused;
+        }
+        boolean async = SettingsPaths.isAsync(requestedWith);
+        CategoryFilter currentFilter = CategoryFilter.of(status, feature, filterLabel, q);
+        try {
+            pimLink.detach(product);
+        } catch (ConditionalCheckFailedException e) {
+            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            String view = renderProduct(catalog, category, storesRepository.findById(storeId()), product,
+                    ProductForm.from(product), product.getPimId(), Map.of(), null, currentFilter, model, locale);
+            model.addAttribute("pimLink", pimLinkView(catalogId, categoryId, product, null, "product.conflict"));
+            return async ? PIM_LINK_FRAGMENT : view;
+        }
+        catalogPlacement.evict(storeId());
+        return pimLinkChanged(catalog, category, product, currentFilter,
+                messageSource.getMessage("product.pim.detached", new Object[]{product.getName()}, locale),
+                async, model, locale, redirectAttributes, request, response);
+    }
+
+    // Back to the product page, not the list: the merchant sees the codes the product took, or edits the freed ones.
+    private String pimLinkChanged(ProductCatalog catalog, CategoryDefinition category, Product product,
+                                  CategoryFilter filter, String message, boolean async, Model model, Locale locale,
+                                  RedirectAttributes redirectAttributes, HttpServletRequest request,
+                                  HttpServletResponse response) {
+        String nextPath = CatalogPaths.product(catalog.getCatalogId(), category.getCategoryId(), product.getProductId())
+                + filter.query();
+        return saved(nextPath, message, async, model, redirectAttributes, request, response, PIM_LINK_FRAGMENT,
+                () -> renderProduct(catalog, category, storesRepository.findById(storeId()), product,
+                        ProductForm.from(product), product.getPimId(), Map.of(), null, filter, model, locale));
+    }
+
+    /**
+     * The "PIM link" card of a product page.
+     *
+     * @param entryName    the name of the linked entry; null without a link or when the index copy does not know it
+     * @param entryKnown   false for a product whose pim id the index copy does not resolve (a deleted entry, or one
+     *                     newer than this instance's copy)
+     * @param typedPimId   what the field shows: the refused id as typed, else the product's own
+     */
+    public record PimLinkView(String pimId, String entryName, boolean entryKnown, String typedPimId, String error,
+                              String linkAction, String detachAction) {
+    }
+
+    private PimLinkView pimLinkView(String catalogId, String categoryId, Product product, String typedPimId,
+                                    String error) {
+        String pimId = StringUtils.trimToNull(product.getPimId());
+        Optional<PimEntry> entry = pimId == null ? Optional.empty() : pimLink.entryOf(storeId(), pimId);
+        return new PimLinkView(pimId, entry.map(PimEntry::name).orElse(null), pimId == null || entry.isPresent(),
+                error != null ? StringUtils.defaultString(typedPimId) : StringUtils.defaultString(pimId), error,
+                CatalogPaths.productPim(catalogId, categoryId, product.getProductId()),
+                CatalogPaths.productPimDetach(catalogId, categoryId, product.getProductId()));
+    }
+
     @GetMapping("/dashboard/catalogs/{catalogId}/category/{categoryId}/products/{productId}/delete")
     public String confirmDeleteProduct(@PathVariable String catalogId, @PathVariable String categoryId,
                                        @PathVariable String productId, Model model, Locale locale,
@@ -586,6 +711,7 @@ public class CatalogProductsController {
         model.addAttribute("deleteHref", edit
                 ? CatalogPaths.productDelete(catalogId, categoryId, existing.getProductId()) : null);
         model.addAttribute("productId", edit ? existing.getProductId() : null);
+        model.addAttribute("pimLink", edit ? pimLinkView(catalogId, categoryId, existing, null, null) : null);
         model.addAttribute("leadParts", lead(form, pimId, locale));
         // Rarely used sections open by themselves when they hold something, and whenever they hold a mistake to fix.
         model.addAttribute("openStock", form.hasStockOrMarketplaceValues()

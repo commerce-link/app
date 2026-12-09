@@ -77,6 +77,11 @@ public class ProductPimLink {
         return new Outcome(entry, null);
     }
 
+    /** The entry the store uses for the product's pim id; empty when this instance's index copy does not know it. */
+    public Optional<PimEntry> entryOf(String storeId, String pimId) {
+        return aliases.effectiveEntry(storeId, pimId);
+    }
+
     /** Clears the link and saves; the codes and the brand stay, and become editable on the product page. */
     public void detach(Product product) {
         product.setPimId(null);

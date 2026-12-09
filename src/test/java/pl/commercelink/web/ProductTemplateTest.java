@@ -65,6 +65,18 @@ class ProductTemplateTest {
 
     private static String rendered(boolean edit, Map<String, String> errors, List<CatalogProductsController.LeadPart> lead,
                                    Consumer<ProductForm> change) {
+        return rendered(edit, errors, lead, change, null);
+    }
+
+    /** The page of a saved product with its "PIM link" card. */
+    private static String renderedWithPimLink(CatalogProductsController.PimLinkView pimLink) {
+        return rendered(true, Map.of(), List.of(new CatalogProductsController.LeadPart("EAN 4719331361600", false)),
+                form -> {
+                }, pimLink);
+    }
+
+    private static String rendered(boolean edit, Map<String, String> errors, List<CatalogProductsController.LeadPart> lead,
+                                   Consumer<ProductForm> change, CatalogProductsController.PimLinkView pimLink) {
         Product product = new Product("k1", "pim-1", "4719331361600", "GV-N5080", "Gigabyte", "RTX 5080",
                 "Gigabyte RTX 5080", "Default");
         product.setProductId("p1");
@@ -100,6 +112,7 @@ class ProductTemplateTest {
         variables.put("openStock", false);
         variables.put("openClient", true);
         variables.put("redirectTo", null);
+        variables.put("pimLink", pimLink);
         Context context = new Context();
         context.setVariables(variables);
         return EnglishFragmentTemplateEngine.create().process("catalog/product", context);
@@ -208,7 +221,7 @@ class ProductTemplateTest {
         // then
         assertThat(html).contains("id=\"eanDisplay\" readonly").contains("id=\"manufacturerCodeDisplay\" readonly")
                 .contains("value=\"4719331361600\"").contains("value=\"GV-N5080\"")
-                .contains("The product has a PIM entry, so its EAN and manufacturer code cannot be changed.");
+                .contains("The product has a PIM entry, so its EAN and manufacturer code come from the entry.");
         assertThat(html).doesNotContain("name=\"ean\"").doesNotContain("name=\"manufacturerCode\"");
     }
 
@@ -377,5 +390,61 @@ class ProductTemplateTest {
         assertThat(input).contains("placeholder=\"e.g. Acme, Elko\"").contains("name=\"maxRetailPriceSuppliers\"")
                 .contains("aria-describedby=\"maxRetailPriceSuppliers-help\"");
         assertThat(html).contains("<label class=\"cl-label\" for=\"maxRetailPriceSuppliers\">");
+    }
+
+    private static final String PIM_ACTION = "/dashboard/catalogs/c1/category/k1/products/p1/pim";
+
+    /** A linked product: the entry's name, its id in the field, and both actions as forms of their own address. */
+    @Test
+    void aLinkedProductShowsItsEntryAndOffersToLinkAnotherOrUnlink() {
+        // when
+        String html = renderedWithPimLink(new CatalogProductsController.PimLinkView("pim-1", "Gigabyte RTX 5080 <b>",
+                true, "pim-1", null, PIM_ACTION, PIM_ACTION + "/detach"));
+
+        // then
+        String card = html.substring(html.indexOf("id=\"product-pim-form\""));
+        assertThat(card).contains("action=\"" + PIM_ACTION + "\"").contains("data-cl-async")
+                .contains("name=\"pimId\"").contains("value=\"pim-1\"")
+                .contains("Gigabyte RTX 5080 &lt;b&gt;")
+                .contains("formaction=\"" + PIM_ACTION + "/detach\"")
+                .contains(">Link<").contains(">Unlink<")
+                .doesNotContain("Not linked").doesNotContain("no longer exists").doesNotContain("??");
+    }
+
+    /** A product without a link has nothing to unlink; one whose entry the index does not know says so. */
+    @Test
+    void anUnlinkedProductOffersNoUnlinkAndADeadLinkIsNamed() {
+        // when
+        String unlinked = renderedWithPimLink(new CatalogProductsController.PimLinkView(null, null, true, "", null,
+                PIM_ACTION, PIM_ACTION + "/detach"));
+        String dead = renderedWithPimLink(new CatalogProductsController.PimLinkView("gone", null, false, "gone", null,
+                PIM_ACTION, PIM_ACTION + "/detach"));
+
+        // then
+        assertThat(unlinked).contains("Not linked").doesNotContain(">Unlink<");
+        assertThat(dead).contains("The entry no longer exists in PIM").contains(">Unlink<");
+    }
+
+    /** A refused id stays in the field with the reason under it, tied to the field for a screen reader. */
+    @Test
+    void aRefusedPimIdIsShownWithItsReasonAtTheField() {
+        // when
+        String html = renderedWithPimLink(new CatalogProductsController.PimLinkView("pim-1", "Gigabyte RTX 5080", true,
+                "typo", "product.pim.link.error.unknown", PIM_ACTION, PIM_ACTION + "/detach"));
+
+        // then
+        assertThat(html).contains("value=\"typo\"").contains("aria-invalid=\"true\"")
+                .contains("aria-describedby=\"product-pim-error product-pim-help\"")
+                .contains("There is no such entry among the global entries or those of your store.");
+    }
+
+    /** A product being created has no link to change yet. */
+    @Test
+    void aNewProductHasNoPimLinkCard() {
+        // when
+        String html = rendered(false);
+
+        // then
+        assertThat(html).doesNotContain("product-pim-form");
     }
 }
