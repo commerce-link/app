@@ -408,7 +408,7 @@ class ProductTemplateTest {
                 .contains("Gigabyte RTX 5080 &lt;b&gt;")
                 .contains("formaction=\"" + PIM_ACTION + "/detach\"")
                 .contains(">Link<").contains(">Unlink<")
-                .doesNotContain("Not linked").doesNotContain("no longer exists").doesNotContain("??");
+                .doesNotContain("Not linked").doesNotContain("not found in PIM").doesNotContain("??");
     }
 
     /** A product without a link has nothing to unlink; one whose entry the index does not know says so. */
@@ -422,7 +422,7 @@ class ProductTemplateTest {
 
         // then
         assertThat(unlinked).contains("Not linked").doesNotContain(">Unlink<");
-        assertThat(dead).contains("The entry no longer exists in PIM").contains(">Unlink<");
+        assertThat(dead).contains("Entry not found in PIM").contains(">Unlink<");
     }
 
     /** A refused id stays in the field with the reason under it, tied to the field for a screen reader. */
@@ -435,7 +435,13 @@ class ProductTemplateTest {
         // then
         assertThat(html).contains("value=\"typo\"").contains("aria-invalid=\"true\"")
                 .contains("aria-describedby=\"product-pim-error product-pim-help\"")
-                .contains("There is no such entry among the global entries or those of your store.");
+                .contains("There is no such entry among the global entries or those of your store.")
+                // spoken at once, and the field takes the focus when the whole page is drawn again without the script
+                .contains("id=\"product-pim-error\" role=\"alert\"");
+        assertThat(html.substring(html.indexOf("id=\"product-pim-id\""), html.indexOf("id=\"product-pim-error\"")))
+                .contains("autofocus");
+        assertThat(renderedWithPimLink(new CatalogProductsController.PimLinkView("pim-1", "Gigabyte RTX 5080", true,
+                "pim-1", null, PIM_ACTION, PIM_ACTION + "/detach"))).doesNotContain("autofocus");
     }
 
     /** A product being created has no link to change yet. */

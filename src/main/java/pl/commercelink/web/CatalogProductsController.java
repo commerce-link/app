@@ -559,7 +559,7 @@ public class CatalogProductsController {
         }
         catalogPlacement.evict(storeId());
         return pimLinkChanged(catalog, category, product, currentFilter,
-                messageSource.getMessage("product.pim.linked",
+                messageSource.getMessage(outcome.changed() ? "product.pim.linked" : "product.pim.unchanged",
                         new Object[]{product.getName(), outcome.entry().name()}, locale),
                 async, model, locale, redirectAttributes, request, response);
     }
@@ -583,9 +583,12 @@ public class CatalogProductsController {
         }
         boolean async = SettingsPaths.isAsync(requestedWith);
         CategoryFilter currentFilter = CategoryFilter.of(status, feature, filterLabel, q);
+        String savedPimId = product.getPimId();
         try {
             pimLink.detach(product);
         } catch (ConditionalCheckFailedException e) {
+            // Another save of this product got there first; nothing was written, so the page keeps the link.
+            product.setPimId(savedPimId);
             response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
             String view = renderProduct(catalog, category, storesRepository.findById(storeId()), product,
                     ProductForm.from(product), product.getPimId(), Map.of(), null, currentFilter, model, locale);

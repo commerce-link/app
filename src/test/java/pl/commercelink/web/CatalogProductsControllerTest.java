@@ -2106,6 +2106,45 @@ class CatalogProductsControllerTest {
         verify(catalogPlacement, never()).evict(any());
     }
 
+    /** A lost race saved nothing: the card still shows the link and its "Unlink", not the state the save never reached. */
+    @Test
+    void concurrentSaveOnDetachKeepsTheLinkOnThePage() throws Exception {
+        // given
+        Product product = linkable("G1");
+        doAnswer(invocation -> {
+            product.setPimId(null);
+            throw new ConditionalCheckFailedException("conflict");
+        }).when(pimLink).detach(product);
+
+        // when
+        var result = mvc.perform(post(categoryPath() + "/products/p1/pim/detach"))
+                .andExpect(status().isUnprocessableEntity())
+                .andReturn();
+
+        // then
+        CatalogProductsController.PimLinkView view =
+                (CatalogProductsController.PimLinkView) result.getModelAndView().getModel().get("pimLink");
+        assertThat(view.pimId()).isEqualTo("G1");
+        assertThat(view.error()).isEqualTo("product.conflict");
+        assertThat(product.getPimId()).isEqualTo("G1");
+        verify(catalogPlacement, never()).evict(any());
+    }
+
+    /** The same id with nothing new to take is not announced as a link: the entry's changes may not have arrived yet. */
+    @Test
+    void linkThatChangedNothingSaysSo() throws Exception {
+        // given
+        Product product = linkable("G1");
+        PimEntry entry = mock(PimEntry.class);
+        when(entry.name()).thenReturn("Karta G1");
+        when(pimLink.link(STORE_ID, product, "G1")).thenReturn(new ProductPimLink.Outcome(entry, null, false));
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", "G1"))
+                .andExpect(redirectedUrl(categoryPath() + "/products/p1?status=active"));
+        verify(messageSource).getMessage(eq("product.pim.unchanged"), any(), any(Locale.class));
+    }
+
     @Test
     void mainFormStillIgnoresAPostedPimId() throws Exception {
         // given

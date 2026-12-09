@@ -11,6 +11,7 @@ import pl.commercelink.products.brand.BrandMapper;
 import pl.commercelink.products.information.StorePimAliases;
 import pl.commercelink.taxonomy.UnifiedProductIdentifiers;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -60,13 +61,16 @@ public class ProductPimLink {
         if (others.stream().anyMatch(other -> other.getPimId() != null && entryIds.contains(other.getPimId()))) {
             return Outcome.refused(TAKEN);
         }
-        String ean = ownOrFirst(product.getEan(), entry.gtins(), UnifiedProductIdentifiers::unifyEan);
-        String manufacturerCode = ownOrFirst(product.getManufacturerCode(), entry.mpns(),
+        String ean = ownOrEntrys(product.getEan(), entry.primaryGtin(), entry.gtins(),
+                UnifiedProductIdentifiers::unifyEan);
+        String manufacturerCode = ownOrEntrys(product.getManufacturerCode(), entry.primaryMpn(), entry.mpns(),
                 UnifiedProductIdentifiers::unifyMfn);
+        // compared by EAN alone: the pim ids were compared above, through the aliases
         InventoryKey key = InventoryKey.fromEan(ean);
-        if (ean != null && others.stream().anyMatch(other -> key.matches(InventoryKey.fromProduct(withoutPimId(other))))) {
+        if (ean != null && others.stream().anyMatch(other -> key.matches(InventoryKey.fromEan(other.getEan())))) {
             return Outcome.refused(DUPLICATE);
         }
+        List<String> before = held(product);
         product.setPimId(entry.pimId());
         product.setEan(ean);
         product.setManufacturerCode(manufacturerCode);
@@ -74,7 +78,9 @@ public class ProductPimLink {
             product.setBrand(brandMapper.unifyBrand(entry.brand()));
         }
         productRepository.save(product);
-        return new Outcome(entry, null);
+        // Nothing new to take is told apart: this instance's index copy follows PIM by minutes, so right after an
+        // edit there the same id may still give the old codes, and "linked" would read as "refreshed".
+        return new Outcome(entry, null, !before.equals(held(product)));
     }
 
     /** The entry the store uses for the product's pim id; empty when this instance's index copy does not know it. */
@@ -89,26 +95,34 @@ public class ProductPimLink {
     }
 
     // The product's own code when the entry holds it (compared unified: codes saved before unification differ only
-    // in form), else the entry's first; an entry without such codes leaves the product's.
-    private static String ownOrFirst(String own, List<String> ofEntry, UnaryOperator<String> unify) {
+    // in form), else the entry's primary, else its first; an entry without such codes leaves the product's.
+    private static String ownOrEntrys(String own, Optional<String> primary, List<String> all,
+                                      UnaryOperator<String> unify) {
+        List<String> ofEntry = all.stream().filter(StringUtils::isNotBlank).toList();
         if (ofEntry.isEmpty()) {
             return own;
         }
         if (own != null && ofEntry.stream().map(unify).anyMatch(unify.apply(own)::equals)) {
             return own;
         }
-        return ofEntry.get(0);
+        return primary.filter(StringUtils::isNotBlank).orElse(ofEntry.get(0));
     }
 
-    // compared by EAN alone: the pim ids were compared above, through the aliases
-    private static Product withoutPimId(Product other) {
-        Product copy = new Product();
-        copy.setEan(other.getEan());
-        return copy;
+    private static List<String> held(Product product) {
+        return Arrays.asList(product.getPimId(), product.getEan(), product.getManufacturerCode(), product.getBrand());
     }
 
-    /** The entry the product was linked to, or the message key of why nothing was saved. */
-    public record Outcome(PimEntry entry, String error) {
+    /**
+     * The entry the product was linked to, or the message key of why nothing was saved.
+     *
+     * @param changed false when the product already had this entry with the codes and brand the index copy holds
+     */
+    public record Outcome(PimEntry entry, String error, boolean changed) {
+
+        /** A link that took something new, or a refusal. */
+        public Outcome(PimEntry entry, String error) {
+            this(entry, error, entry != null);
+        }
 
         static Outcome refused(String error) {
             return new Outcome(null, error);

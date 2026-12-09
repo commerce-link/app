@@ -253,6 +253,76 @@ class ProductPimLinkTest {
     }
 
     @Test
+    void productTakesThePrimaryCodesOfTheEntryBeforeItsFirst() {
+        // given
+        Product product = product("p1", null, E3, "A1");
+        PimEntry entry = new PimEntry("G1", List.of(
+                new PimIdentifier(E1, PimIdentifierType.GTIN),
+                new PimIdentifier(E2, PimIdentifierType.GTIN, true),
+                new PimIdentifier("M1", PimIdentifierType.MPN),
+                new PimIdentifier("M2", PimIdentifierType.MPN, true)), "Brand", "Global G1", "cat", null, true, 1, 1);
+
+        // when
+        link(product, "G1", entry);
+
+        // then
+        assertThat(product.getEan()).isEqualTo(E2);
+        assertThat(product.getManufacturerCode()).isEqualTo("M2");
+    }
+
+    @Test
+    void blankCodesOfTheEntryLeaveTheProductsCodes() {
+        // given
+        Product product = product("p1", null, E1, "A1");
+
+        // when
+        link(product, "G1", entry("G1", List.of(" "), List.of("")));
+
+        // then
+        assertThat(product.getEan()).isEqualTo(E1);
+        assertThat(product.getManufacturerCode()).isEqualTo("A1");
+    }
+
+    @Test
+    void sameIdWithUnchangedCodesSaysNothingChanged() {
+        // given: the index copy of this instance still holds the codes the product already has
+        Product product = product("p1", "G1", E2, "M2");
+        product.setBrand("unified Brand");
+
+        // when
+        ProductPimLink.Outcome outcome = link(product, "G1", ScopedPimCatalog.globalEntry("G1", E2, "M2", "cat"));
+
+        // then
+        assertThat(outcome.linked()).isTrue();
+        assertThat(outcome.changed()).isFalse();
+    }
+
+    @Test
+    void newCodesAreReportedAsAChange() {
+        // given
+        Product product = product("p1", "G1", E1, "A1");
+
+        // when
+        ProductPimLink.Outcome outcome = link(product, "G1", ScopedPimCatalog.globalEntry("G1", E2, "M2", "cat"));
+
+        // then
+        assertThat(outcome.changed()).isTrue();
+    }
+
+    @Test
+    void productAlreadyHoldingTheEntrysEanIsNotItsOwnDuplicate() {
+        // given
+        Product product = product("p1", null, E2, "A1");
+        product("p2", null, E3, "B1");
+
+        // when
+        ProductPimLink.Outcome outcome = link(product, "G1", ScopedPimCatalog.globalEntry("G1", E2, "M2", "cat"));
+
+        // then
+        assertThat(outcome.linked()).isTrue();
+    }
+
+    @Test
     void detachClearsThePimIdAndKeepsTheCodes() {
         // given
         Product product = product("p1", "G1", E1, "A1");

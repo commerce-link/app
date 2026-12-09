@@ -368,11 +368,12 @@
                                            autocomplete="off" spellcheck="false" autocapitalize="off"
                                            th:value="${pimLink.typedPimId()}"
                                            th:classappend="${pimLink.error() != null} ? 'is-invalid'"
+                                           th:autofocus="${pimLink.error() != null}"
                                            th:attr="aria-invalid=${pimLink.error() != null} ? 'true' : null,
                                                     aria-describedby=${pimLink.error() != null} ? 'product-pim-error product-pim-help' : 'product-pim-help'">
                                     <button class="cl-button" type="submit" th:text="#{product.pim.link.submit}"></button>
                                 </div>
-                                <p th:if="${pimLink.error() != null}" class="cl-field-error" id="product-pim-error">
+                                <p th:if="${pimLink.error() != null}" class="cl-field-error" id="product-pim-error" role="alert">
                                     <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
                                     <span th:text="#{${pimLink.error()}}"></span>
                                 </p>
