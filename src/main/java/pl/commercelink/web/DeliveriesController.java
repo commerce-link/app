@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.commercelink.inventory.deliveries.*;
 import pl.commercelink.inventory.supplier.api.SupplierOrderOptionsContext;
+import pl.commercelink.invoicing.api.Invoice;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrdersManager;
@@ -108,6 +109,9 @@ public class DeliveriesController {
 
     @Autowired
     private InvoiceLinkingService invoiceLinkingService;
+
+    @Autowired
+    private PerfectMatchInvoiceSync perfectMatchInvoiceSync;
 
     @Autowired
     private InvoiceSyncPreviewBuilder invoiceSyncPreviewBuilder;
@@ -1251,6 +1255,7 @@ public class DeliveriesController {
         if (existingDelivery(getStoreId(), deliveryId).isAwaitingApproval()) {
             return redirectEditLocked(getStoreId(), deliveryId, redirectAttributes, locale);
         }
+        List<Invoice> linked;
         // one dialog, two ways: the chosen radio decides, so the form works without JavaScript too
         if ("byId".equals(linkMode)) {
             if (StringUtils.isBlank(invoiceId)) {
@@ -1258,10 +1263,20 @@ public class DeliveriesController {
                         messageSource.getMessage("deliveries.details.invoice.error.id", null, locale));
                 return "redirect:/dashboard/deliveries/details?deliveryId=" + deliveryId;
             }
-            invoiceLinkingService.linkInvoiceById(getStoreId(), deliveryId, invoiceId.trim());
+            linked = invoiceLinkingService.linkInvoiceById(getStoreId(), deliveryId, invoiceId.trim()).map(List::of).orElse(List.of());
         } else {
-            invoiceLinkingService.linkInvoices(getStoreId(), deliveryId);
+            linked = invoiceLinkingService.linkInvoices(getStoreId(), deliveryId);
         }
+        perfectMatchInvoiceSync.syncAfterManualLink(getStoreId(), deliveryId, linked).ifPresent(outcome -> {
+            switch (outcome) {
+                case SYNCED -> OrderFlash.saved(redirectAttributes,
+                        messageSource.getMessage("deliveries.details.invoice.linkedAndSynced", null, locale));
+                case SYNCED_INVOICE_NOT_APPROVED -> OrderFlash.warning(redirectAttributes,
+                        messageSource.getMessage("deliveries.details.invoice.linkedAndSyncedNotApproved", null, locale));
+                case NEEDS_REVIEW -> OrderFlash.warning(redirectAttributes,
+                        messageSource.getMessage("deliveries.details.invoice.linkedNeedsReview", null, locale));
+            }
+        });
         return "redirect:/dashboard/deliveries/details?deliveryId=" + deliveryId;
     }
 

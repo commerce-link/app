@@ -37,28 +37,23 @@ public class InvoiceAutoSyncService {
     private final StoresRepository storesRepository;
     private final InvoicingProviderFactory invoicingProviderFactory;
     private final DeliveriesRepository deliveriesRepository;
-    private final InvoiceSyncPreviewBuilder previewBuilder;
-    private final InvoiceLinkingService invoiceLinkingService;
-    private final InvoiceSyncService invoiceSyncService;
+    private final PerfectMatchInvoiceSync perfectMatchInvoiceSync;
     private final Clock clock;
 
     @Autowired
     public InvoiceAutoSyncService(StoresRepository storesRepository, InvoicingProviderFactory invoicingProviderFactory,
-                                  DeliveriesRepository deliveriesRepository, InvoiceSyncPreviewBuilder previewBuilder,
-                                  InvoiceLinkingService invoiceLinkingService, InvoiceSyncService invoiceSyncService) {
-        this(storesRepository, invoicingProviderFactory, deliveriesRepository, previewBuilder, invoiceLinkingService,
-                invoiceSyncService, Clock.systemUTC());
+                                  DeliveriesRepository deliveriesRepository,
+                                  PerfectMatchInvoiceSync perfectMatchInvoiceSync) {
+        this(storesRepository, invoicingProviderFactory, deliveriesRepository, perfectMatchInvoiceSync, Clock.systemUTC());
     }
 
     InvoiceAutoSyncService(StoresRepository storesRepository, InvoicingProviderFactory invoicingProviderFactory,
-                           DeliveriesRepository deliveriesRepository, InvoiceSyncPreviewBuilder previewBuilder,
-                           InvoiceLinkingService invoiceLinkingService, InvoiceSyncService invoiceSyncService, Clock clock) {
+                           DeliveriesRepository deliveriesRepository,
+                           PerfectMatchInvoiceSync perfectMatchInvoiceSync, Clock clock) {
         this.storesRepository = storesRepository;
         this.invoicingProviderFactory = invoicingProviderFactory;
         this.deliveriesRepository = deliveriesRepository;
-        this.previewBuilder = previewBuilder;
-        this.invoiceLinkingService = invoiceLinkingService;
-        this.invoiceSyncService = invoiceSyncService;
+        this.perfectMatchInvoiceSync = perfectMatchInvoiceSync;
         this.clock = clock;
     }
 
@@ -132,29 +127,11 @@ public class InvoiceAutoSyncService {
         if (invoices.size() > 1) {
             return Outcome.SEVERAL_INVOICES;
         }
-        Invoice invoice = invoices.get(0);
-        if (!paymentsAllowSync(invoice, delivery)) {
-            return Outcome.NEEDS_REVIEW;
-        }
-        InvoiceSyncPreview preview = previewBuilder.build(storeId, delivery.getDeliveryId(), invoice.id());
-        if (preview == null || !preview.isPerfectMatch()) {
-            return Outcome.NEEDS_REVIEW;
-        }
-        invoiceLinkingService.linkInvoice(storeId, delivery.getDeliveryId(), invoice);
-        boolean invoiceApproved = invoiceSyncService.apply(storeId, preview);
-        return invoiceApproved ? Outcome.SYNCED : Outcome.SYNCED_INVOICE_NOT_APPROVED;
-    }
-
-    /**
-     * The invoicing system decides for a delivery without a payment: a paid invoice gets it one with the sync
-     * (owner's rule, 2026-11-30). A payment the delivery already holds is never changed by the run, so it has to
-     * agree with the invoice (paid in full on both sides); a part payment on either side is the operator's to settle.
-     */
-    private static boolean paymentsAllowSync(Invoice invoice, Delivery delivery) {
-        if (delivery.getPayments().isEmpty()) {
-            return invoice.paid() || invoice.unpaid();
-        }
-        return invoice.paid() && delivery.isFullyPaid();
+        return switch (perfectMatchInvoiceSync.linkAndSync(storeId, delivery, invoices.get(0))) {
+            case SYNCED -> Outcome.SYNCED;
+            case SYNCED_INVOICE_NOT_APPROVED -> Outcome.SYNCED_INVOICE_NOT_APPROVED;
+            case NEEDS_REVIEW -> Outcome.NEEDS_REVIEW;
+        };
     }
 
     private static List<Invoice> invoicesAwaitingApproval(InvoicingProvider provider, String orderNumber) {
