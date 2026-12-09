@@ -14,13 +14,14 @@ import pl.commercelink.web.dtos.InvoiceSyncPreview;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
- * Does for every received delivery without a purchase invoice what the operator does on its page: "Połącz" by the
+ * Does for every delivery without a purchase invoice, received or still on its way, what the operator does on its page: "Połącz" by the
  * supplier's order number, "Synchronizuj", save. Unlike the operator it takes only the invoices still awaiting
  * approval. Only a perfect match ({@link InvoiceSyncPreview#isPerfectMatch()}) is saved; any other delivery is left exactly as it was,
  * not even linked.
@@ -58,19 +59,22 @@ public class InvoiceAutoSyncService {
     }
 
     /**
-     * @param continueAfter the reception time the previous run stopped at. The deliveries it left unchanged stay in
-     *                      the backlog, so without it every run would spend its time on the same oldest ones.
+     * @param continueAfter the place in the backlog the previous run stopped at ({@link #placeOf}). The deliveries it
+     *                      left unchanged stay in the backlog, so without it every run would spend its time on the
+     *                      same first ones.
      */
-    public InvoiceAutoSyncResult run(String storeId, LocalDateTime continueAfter) {
+    public InvoiceAutoSyncResult run(String storeId, String continueAfter) {
         Store store = storesRepository.findById(storeId);
         InvoicingProvider provider = store == null ? null : invoicingProviderFactory.get(store);
         if (provider == null) {
             return InvoiceAutoSyncResult.notConfigured();
         }
 
-        List<Delivery> backlog = deliveriesRepository.findToSettle(storeId).stream()
-                .filter(delivery -> continueAfter == null || delivery.getReceivedAt().isAfter(continueAfter))
-                .sorted(Comparator.comparing(Delivery::getReceivedAt))
+        List<Delivery> backlog = Stream.concat(
+                        deliveriesRepository.findToSettle(storeId).stream(),
+                        deliveriesRepository.findInTransit(storeId).stream().filter(Delivery::isMissingInvoice))
+                .filter(delivery -> StringUtils.isBlank(continueAfter) || placeOf(delivery).compareTo(continueAfter) > 0)
+                .sorted(Comparator.comparing(InvoiceAutoSyncService::placeOf))
                 .toList();
 
         List<String> synced = new ArrayList<>();
@@ -80,7 +84,7 @@ public class InvoiceAutoSyncService {
         int severalInvoices = 0;
         int needsReview = 0;
         int remaining = 0;
-        LocalDateTime lastChecked = null;
+        String lastChecked = null;
         long deadline = clock.millis() + BUDGET.toMillis();
         for (int i = 0; i < backlog.size(); i++) {
             if (clock.millis() >= deadline) {
@@ -104,10 +108,22 @@ public class InvoiceAutoSyncService {
                 log.error("Purchase invoice of delivery {} could not be linked and synced automatically", delivery.getDeliveryId(), e);
                 failed.add(delivery.getShortenedDeliveryId());
             }
-            lastChecked = delivery.getReceivedAt();
+            lastChecked = placeOf(delivery);
         }
         return new InvoiceAutoSyncResult(true, synced, invoiceNotApproved, noInvoice, severalInvoices, needsReview, failed, remaining,
                 remaining > 0 ? lastChecked : null);
+    }
+
+    /**
+     * Where a delivery stands in the backlog: the received ones first, oldest reception first, since their goods
+     * receipts wait for the invoice prices; then those on their way by planned date, most of which have no invoice yet.
+     * The letters sort after every digit, so a reception time sent by a page of the previous version starts from the top.
+     */
+    static String placeOf(Delivery delivery) {
+        String place = delivery.hasBeenReceived()
+                ? "R#" + delivery.getReceivedAt()
+                : "T#" + Objects.toString(delivery.getEstimatedDeliveryAt(), DeliveryListKey.UNDATED);
+        return place + "#" + delivery.getDeliveryId();
     }
 
     private Outcome linkAndSync(String storeId, InvoicingProvider provider, Delivery listed) {

@@ -12,7 +12,6 @@ import pl.commercelink.inventory.deliveries.InvoiceAutoSyncResult;
 import pl.commercelink.inventory.deliveries.InvoiceAutoSyncService;
 import pl.commercelink.starter.security.CustomSecurityContext;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -26,7 +25,7 @@ import static org.mockito.Mockito.when;
 class InvoiceAutoSyncControllerTest {
 
     private static final Locale PL = new Locale("pl");
-    private static final LocalDateTime STOPPED_AT = LocalDateTime.of(2026, 11, 2, 10, 0);
+    private static final String STOPPED_AT = "R#2026-11-02T10:00#8c124850";
 
     @Mock
     private InvoiceAutoSyncService service;
@@ -51,7 +50,7 @@ class InvoiceAutoSyncControllerTest {
 
             // then
             assertThat(view).isEqualTo("redirect:/dashboard/deliveries?focus=invoice");
-            assertThat(redirect.getFlashAttributes().get("invoiceAutoSyncContinueAfter")).isEqualTo("2026-11-02T10:00");
+            assertThat(redirect.getFlashAttributes().get("invoiceAutoSyncContinueAfter")).isEqualTo(STOPPED_AT);
             assertThat(redirect.getFlashAttributes().get(InvoiceAutoSyncController.NOTICE)).isEqualTo(
                     "deliveries.list.invoiceAutoSync.result.synced deliveries.list.invoiceAutoSync.result.unchanged"
                             + " deliveries.list.invoiceAutoSync.result.remaining");
@@ -59,7 +58,7 @@ class InvoiceAutoSyncControllerTest {
     }
 
     @Test
-    void continuationStartsAfterTheTimeTheButtonCarries() {
+    void continuationStartsAfterThePlaceTheButtonCarries() {
         try (MockedStatic<CustomSecurityContext> security = mockStatic(CustomSecurityContext.class)) {
             // given
             security.when(CustomSecurityContext::getStoreId).thenReturn("store-1");
@@ -69,7 +68,7 @@ class InvoiceAutoSyncControllerTest {
             RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
             // when
-            controller.autoSync("2026-11-02T10:00", redirect, PL);
+            controller.autoSync(STOPPED_AT, redirect, PL);
 
             // then
             assertThat(redirect.getFlashAttributes().get(InvoiceAutoSyncController.NOTICE)).isEqualTo("deliveries.list.invoiceAutoSync.result.none");

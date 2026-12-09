@@ -131,20 +131,32 @@ class PerfectMatchInvoiceSyncTest {
     }
 
     @Test
-    void deliveryNotReceivedYetOrSyncedAlreadyIsOnlyLinked() {
+    void deliveryStillOnItsWayIsSyncedLikeAReceivedOne() {
         // given
         Delivery inTransit = receivedDeliveryWith("inv-1");
         inTransit.setReceivedAt(null);
+        Invoice invoice = invoice("inv-1", false);
+        InvoiceSyncPreview preview = preview(50.0);
+        when(previewBuilder.build(STORE, DELIVERY, "inv-1")).thenReturn(preview);
+        when(invoiceSyncService.apply(STORE, preview)).thenReturn(true);
 
         // when
-        Optional<PerfectMatchInvoiceSync.Outcome> beforeReception = sync.syncAfterManualLink(STORE, DELIVERY, List.of(invoice("inv-1", false)));
-        inTransit.setReceivedAt(LocalDateTime.of(2026, 12, 7, 10, 0));
-        inTransit.setSynced(true);
-        Optional<PerfectMatchInvoiceSync.Outcome> alreadySynced = sync.syncAfterManualLink(STORE, DELIVERY, List.of(invoice("inv-1", false)));
+        Optional<PerfectMatchInvoiceSync.Outcome> outcome = sync.syncAfterManualLink(STORE, DELIVERY, List.of(invoice));
 
         // then
-        assertThat(beforeReception).isEmpty();
-        assertThat(alreadySynced).isEmpty();
+        assertThat(outcome).contains(PerfectMatchInvoiceSync.Outcome.SYNCED);
+    }
+
+    @Test
+    void deliverySyncedAlreadyIsOnlyLinked() {
+        // given
+        receivedDeliveryWith("inv-1").setSynced(true);
+
+        // when
+        Optional<PerfectMatchInvoiceSync.Outcome> outcome = sync.syncAfterManualLink(STORE, DELIVERY, List.of(invoice("inv-1", false)));
+
+        // then
+        assertThat(outcome).isEmpty();
         verifyNoInteractions(previewBuilder, invoiceSyncService);
     }
 
