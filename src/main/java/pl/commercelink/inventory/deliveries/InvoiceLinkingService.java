@@ -14,6 +14,7 @@ import pl.commercelink.stores.StoresRepository;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class InvoiceLinkingService {
@@ -27,10 +28,12 @@ public class InvoiceLinkingService {
     @Autowired
     private DeliveriesRepository deliveriesRepository;
 
-    public void linkInvoices(String storeId, String deliveryId) {
+    /** Links every purchase invoice with the delivery's order number and returns the invoices found. */
+    public List<Invoice> linkInvoices(String storeId, String deliveryId) {
         var delivery = deliveriesRepository.findById(storeId, deliveryId);
 
-        for (Invoice inv : fetchConnectedDocuments(delivery)) {
+        List<Invoice> found = fetchConnectedDocuments(delivery);
+        for (Invoice inv : found) {
             Document doc = delivery.findDocumentById(inv.id());
             if (doc != null) {
                 doc.setNumber(inv.number());
@@ -41,17 +44,18 @@ public class InvoiceLinkingService {
         }
 
         deliveriesRepository.save(delivery);
+        return found;
     }
 
-    public void linkInvoiceById(String storeId, String deliveryId, String invoiceId) {
+    public Optional<Invoice> linkInvoiceById(String storeId, String deliveryId, String invoiceId) {
         if (StringUtils.isEmpty(invoiceId)) {
-            return;
+            return Optional.empty();
         }
 
         Store store = storesRepository.findById(storeId);
         Invoice inv = invoicingProviderFactory.get(store).fetchInvoiceById(invoiceId.trim(), InvoiceDirection.Purchase);
         if (inv == null) {
-            return;
+            return Optional.empty();
         }
 
         var delivery = deliveriesRepository.findById(storeId, deliveryId);
@@ -59,6 +63,7 @@ public class InvoiceLinkingService {
         Document doc = new Document(inv.id(), inv.number(), inv.viewUrl(), DocumentType.InvoiceVat);
         delivery.addDocument(doc);
         deliveriesRepository.save(delivery);
+        return Optional.of(inv);
     }
 
     public void linkInvoice(String storeId, String deliveryId, Invoice inv) {

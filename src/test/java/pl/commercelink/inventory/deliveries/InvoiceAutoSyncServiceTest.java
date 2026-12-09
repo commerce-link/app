@@ -1,9 +1,9 @@
 package pl.commercelink.inventory.deliveries;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.commercelink.invoicing.InvoicingProviderFactory;
@@ -55,8 +55,14 @@ class InvoiceAutoSyncServiceTest {
     @Mock
     private InvoicingProvider provider;
 
-    @InjectMocks
     private InvoiceAutoSyncService service;
+
+    // the real step between the run and its collaborators, so these tests pin the run end to end
+    @BeforeEach
+    void createService() {
+        PerfectMatchInvoiceSync perfectMatchInvoiceSync = new PerfectMatchInvoiceSync(deliveriesRepository, previewBuilder, invoiceLinkingService, invoiceSyncService);
+        service = new InvoiceAutoSyncService(storesRepository, invoicingProviderFactory, deliveriesRepository, perfectMatchInvoiceSync, clock);
+    }
 
     @Test
     void perfectMatchIsLinkedAndThenSynced() {

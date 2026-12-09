@@ -25,6 +25,9 @@ import pl.commercelink.inventory.deliveries.DeliveryReceptionService;
 import pl.commercelink.inventory.deliveries.InvoiceLinkingService;
 import pl.commercelink.inventory.deliveries.InvoiceSyncPreviewBuilder;
 import pl.commercelink.inventory.deliveries.InvoiceSyncService;
+import pl.commercelink.inventory.deliveries.PerfectMatchInvoiceSync;
+import pl.commercelink.invoicing.api.Invoice;
+import pl.commercelink.invoicing.api.Price;
 import pl.commercelink.payments.api.PaymentSource;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.starter.util.OperationResult;
@@ -38,12 +41,14 @@ import pl.commercelink.web.orders.OrderNotice;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
@@ -71,6 +76,8 @@ class DeliveriesControllerDetailsFixesTest {
     @Mock
     private InvoiceLinkingService invoiceLinkingService;
     @Mock
+    private PerfectMatchInvoiceSync perfectMatchInvoiceSync;
+    @Mock
     private InvoiceSyncPreviewBuilder invoiceSyncPreviewBuilder;
     @Mock
     private InvoiceSyncService invoiceSynchronizationService;
@@ -90,6 +97,7 @@ class DeliveriesControllerDetailsFixesTest {
         security.when(() -> CustomSecurityContext.hasRole("SUPER_ADMIN")).thenReturn(false);
         when(messageSource.getMessage(anyString(), any(), any(Locale.class))).thenAnswer(i -> i.getArgument(0));
         when(messageSource.getMessage(anyString(), any(), anyString(), any(Locale.class))).thenAnswer(i -> i.getArgument(0));
+        when(perfectMatchInvoiceSync.syncAfterManualLink(any(), any(), any())).thenReturn(Optional.empty());
     }
 
     @AfterEach
@@ -309,6 +317,40 @@ class DeliveriesControllerDetailsFixesTest {
 
         // then
         verify(invoiceLinkingService).linkInvoices(STORE_ID, delivery.getDeliveryId());
+    }
+
+    @Test
+    void invoiceLinkedByHandIsPassedOnToTheAutomaticSync() {
+        // given
+        Delivery delivery = warehouse();
+        when(deliveriesRepository.findById(STORE_ID, delivery.getDeliveryId())).thenReturn(delivery);
+        Invoice invoice = new Invoice("4711", "FV/1", null, Price.fromNet(100.0), null, "PLN", 1.0, false, null, List.of(), null, null);
+        when(invoiceLinkingService.linkInvoiceById(STORE_ID, delivery.getDeliveryId(), "4711")).thenReturn(Optional.of(invoice));
+        when(perfectMatchInvoiceSync.syncAfterManualLink(STORE_ID, delivery.getDeliveryId(), List.of(invoice)))
+                .thenReturn(Optional.of(PerfectMatchInvoiceSync.Outcome.SYNCED));
+
+        // when
+        controller.linkInvoices(delivery.getDeliveryId(), "byId", "4711", redirectAttributes, PL);
+
+        // then
+        verify(redirectAttributes).addFlashAttribute(eq(OrderFlash.ATTRIBUTE),
+                argThat((OrderNotice notice) -> "deliveries.details.invoice.linkedAndSynced".equals(notice.text())));
+    }
+
+    @Test
+    void invoiceLinkedByNumberThatNeedsALookSaysSo() {
+        // given
+        Delivery delivery = warehouse();
+        when(deliveriesRepository.findById(STORE_ID, delivery.getDeliveryId())).thenReturn(delivery);
+        when(perfectMatchInvoiceSync.syncAfterManualLink(STORE_ID, delivery.getDeliveryId(), List.of()))
+                .thenReturn(Optional.of(PerfectMatchInvoiceSync.Outcome.NEEDS_REVIEW));
+
+        // when
+        controller.linkInvoices(delivery.getDeliveryId(), null, null, redirectAttributes, PL);
+
+        // then
+        verify(redirectAttributes).addFlashAttribute(eq(OrderFlash.ATTRIBUTE),
+                argThat((OrderNotice notice) -> "deliveries.details.invoice.linkedNeedsReview".equals(notice.text())));
     }
 
     @Test
