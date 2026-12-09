@@ -141,6 +141,54 @@ class MarketplaceOrderImporterTest {
     }
 
     @Test
+    void shippingCompanyIsTheCompanyLineTypedForTheDeliveryAddress() {
+        // given
+        MarketplaceCustomer.Address shippingAddress = new MarketplaceCustomer.Address(
+                "Anna Nowak", "Hala sportowa", "500600700", "Prosta 1", "00-001", "Warszawa", "Polska");
+        MarketplaceCustomer customer = new MarketplaceCustomer(
+                MarketplaceCustomer.CustomerType.COMPANY, "Anna Nowak", "Nowak Studio", "anna@example.com",
+                "500600700", null, shippingAddress, shippingAddress);
+
+        // when
+        ShippingDetails shipping = importer.toShippingDetails(customer);
+
+        // then
+        assertEquals("Hala sportowa", shipping.getCompanyName());
+    }
+
+    @Test
+    void shippingCompanyFallsBackToTheInvoiceCompanyWhenTheAddressHasNone() {
+        // given
+        MarketplaceCustomer.Address shippingAddress = new MarketplaceCustomer.Address(
+                "Anna Nowak", "500600700", "Prosta 1", "00-001", "Warszawa", "Polska");
+        MarketplaceCustomer customer = new MarketplaceCustomer(
+                MarketplaceCustomer.CustomerType.COMPANY, "Anna Nowak", "Nowak Studio", "anna@example.com",
+                "500600700", null, shippingAddress, shippingAddress);
+
+        // when
+        ShippingDetails shipping = importer.toShippingDetails(customer);
+
+        // then
+        assertEquals("Nowak Studio", shipping.getCompanyName());
+    }
+
+    @Test
+    void shippingCompanyIsEmptyWhenNeitherTheAddressNorTheInvoiceHasOne() {
+        // given
+        MarketplaceCustomer.Address shippingAddress = new MarketplaceCustomer.Address(
+                "Anna Nowak", " ", "500600700", "Prosta 1", "00-001", "Warszawa", "Polska");
+        MarketplaceCustomer customer = new MarketplaceCustomer(
+                MarketplaceCustomer.CustomerType.INDIVIDUAL, "Anna Nowak", null, "anna@example.com",
+                "500600700", null, shippingAddress, shippingAddress);
+
+        // when
+        ShippingDetails shipping = importer.toShippingDetails(customer);
+
+        // then
+        assertNull(shipping.getCompanyName());
+    }
+
+    @Test
     void storesOurCarrierNameInsteadOfTheMarketplaceCode() {
         // when / then
         assertEquals("InPost", importer.carrierFor("Morele", "2"));
