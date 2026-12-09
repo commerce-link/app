@@ -25,11 +25,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Keeps product pins in step with a store's own PIM entry whose EANs changed, and with any deleted entry. Only EANs
- * pin and unpin: an entry's MPNs never move a product. Only the EANs an edit removed can unpin a product: products are
- * often pinned through a sibling EAN of their supplier group, so "own EAN not in the entry" alone would unpin them
- * wrongly. A store's clone of a global entry takes over the store's products of its source once PIM's delayed
- * announcement arrives, and gives them back when the clone is deleted.
+ * Pins products to a store's own PIM entry when PIM announces it, and keeps pins in step with a deleted entry. An
+ * edit of an entry's codes moves nothing: the merchant links a product to an entry on the product page. Only EANs
+ * pin: an entry's MPNs never move a product. A store's clone of a global entry takes over the store's products of
+ * its source once PIM's delayed announcement arrives, and gives them back when the clone is deleted.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -37,7 +36,6 @@ class StoreEntryPinning {
 
     private final ProductRepository productRepository;
     private final ProductCatalogRepository productCatalogRepository;
-    private final StoreEntryCodeHistory codeHistory;
 
     void onStoreEntryAnnounced(PIMEntryAddedEvent event, PimCatalog catalog) {
         String ownerStoreId = event.ownerStoreId();
@@ -47,22 +45,10 @@ class StoreEntryPinning {
         List<String> ownerCategoryIds = categoryIdsOf(ownerStoreId);
         Codes announced = Codes.of(event.eans());
         PimView storeView = catalog.withStoreData(ownerStoreId);
-        // the EANs before the event: the copy holds them until its next refresh, and a refresh triggered meanwhile by
-        // another event leaves them only in the history
-        Codes inCopy = storeView.findByPimId(event.pimId())
-                .map(entry -> Codes.of(entry.gtins()))
-                .orElse(Codes.EMPTY);
-        Codes before = inCopy.plus(Codes.of(codeHistory.eansOf(event.pimId())));
-
-        int unpinned = detachProductsOfRemovedCodes(event.pimId(), ownerStoreId, announced, inCopy, before,
-                ownerCategoryIds, catalog);
         int pinned = attachMatchingProducts(event.pimId(), ownerStoreId, announced, storeView, ownerCategoryIds);
-        // one line per event, also when nothing changed: with two instances, it shows which one handled the event and
-        // whether that instance knew the EANs the edit replaced (a product pinned by an unknown EAN stays pinned)
-        log.info("PIM entry {} of store {} with EANs {}: {} products unpinned, {} pinned or moved here{}",
-                event.pimId(), ownerStoreId, announced.eans(), unpinned, pinned,
-                before.isEmpty() ? "; its EANs before this event are unknown to this instance (a new entry, or one "
-                        + "created or changed after this instance last loaded the PIM index)" : "");
+        // one line per event, also when nothing changed: with two instances, it shows which one handled the event
+        log.info("PIM entry {} of store {} with EANs {}: {} products pinned or moved here",
+                event.pimId(), ownerStoreId, announced.eans(), pinned);
     }
 
     /**
@@ -108,7 +94,7 @@ class StoreEntryPinning {
         onSource.forEach(product -> repin(product, sourcePimId, event.pimId(), event.pimId(),
                 "moved from the source to the store's clone"));
         // the clone's EANs in the refreshed copy, not the ones the event carries: the store may have changed them
-        // during the delay, and those change events were already handled as for any store entry
+        // during the delay
         Codes current = Codes.of(clone.get().gtins());
         int pinned = attachMatchingProducts(event.pimId(), ownerStoreId, current, storeView, ownerCategoryIds);
         log.info("PIM clone {} of {} in store {} with EANs {}: {} products moved from the source, {} pinned or moved "
@@ -202,31 +188,6 @@ class StoreEntryPinning {
         }
     }
 
-    // EANs known to neither the copy nor the history unpin nothing: the product stays pinned
-    private int detachProductsOfRemovedCodes(String pimId, String ownerStoreId, Codes announced, Codes inCopy,
-                                             Codes before, List<String> ownerCategoryIds, PimCatalog catalog) {
-        Codes removed = before.minus(announced);
-        if (removed.isEmpty()) {
-            return 0;
-        }
-        log.info("PIM entry {} of store {}: EANs removed by the edit {} (only in the history: {})", pimId,
-                ownerStoreId, removed.eans(), removed.minus(inCopy).eans());
-        Set<String> categoryIds = Set.copyOf(ownerCategoryIds);
-        List<Product> toDetach = productRepository.findAllByPimId(pimId).stream()
-                .filter(projection -> categoryIds.contains(projection.getCategoryId()))
-                .map(projection -> productRepository.findByProductId(projection.getCategoryId(), projection.getProductId()))
-                .filter(Objects::nonNull)
-                .filter(product -> removed.matches(product) && !announced.matches(product))
-                .toList();
-        if (toDetach.isEmpty()) {
-            return 0;
-        }
-        PimView globalView = catalog.withGlobalData();
-        toDetach.forEach(product -> repin(product, product.getPimId(),
-                pinToGlobalEntry(product, pimId, globalView).orElse(null), pimId, "its EAN was removed from the entry"));
-        return toDetach.size();
-    }
-
     private int attachMatchingProducts(String pimId, String ownerStoreId, Codes announced, PimView storeView,
                                        List<String> ownerCategoryIds) {
         List<Product> toAttach = productRepository.findAllByEanInCategories(ownerCategoryIds, announced.eanList())
@@ -282,11 +243,9 @@ class StoreEntryPinning {
 
     private record Codes(Set<String> eans) {
 
-        static final Codes EMPTY = new Codes(Set.of());
-
         static Codes of(Collection<String> eans) {
             if (eans == null) {
-                return EMPTY;
+                return new Codes(Set.of());
             }
             return new Codes(eans.stream()
                     .filter(ean -> ean != null && !ean.isBlank())
@@ -294,29 +253,9 @@ class StoreEntryPinning {
                     .collect(Collectors.toUnmodifiableSet()));
         }
 
-        Codes plus(Codes other) {
-            Set<String> all = new HashSet<>(eans);
-            all.addAll(other.eans);
-            return new Codes(all);
-        }
-
-        Codes minus(Codes other) {
-            Set<String> remaining = new HashSet<>(eans);
-            remaining.removeAll(other.eans);
-            return new Codes(remaining);
-        }
-
-        boolean isEmpty() {
-            return eans.isEmpty();
-        }
-
         // the product's EAN unified as the entry's are, for EANs stored before unification
         boolean matchesUnified(Product product) {
             return product.getEan() != null && eans.contains(UnifiedProductIdentifiers.unifyEan(product.getEan()));
-        }
-
-        boolean matches(Product product) {
-            return product.getEan() != null && eans.contains(product.getEan());
         }
 
         List<String> eanList() {
