@@ -55,7 +55,7 @@ public class PerfectMatchInvoiceSync {
             return Optional.empty();
         }
         Delivery delivery = deliveriesRepository.findById(storeId, deliveryId);
-        if (delivery == null || !delivery.hasBeenReceived() || !delivery.isMissingInvoiceSync()) {
+        if (delivery == null || !delivery.isMissingInvoiceSync()) {
             return Optional.empty();
         }
         // a provisional number is the app's placeholder, not the one the supplier puts on the invoice

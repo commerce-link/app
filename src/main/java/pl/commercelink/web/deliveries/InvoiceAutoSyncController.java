@@ -11,8 +11,6 @@ import pl.commercelink.inventory.deliveries.InvoiceAutoSyncResult;
 import pl.commercelink.inventory.deliveries.InvoiceAutoSyncService;
 import pl.commercelink.starter.security.CustomSecurityContext;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -34,7 +32,7 @@ public class InvoiceAutoSyncController {
     @PostMapping("/dashboard/deliveries/auto-sync-invoices")
     @PreAuthorize("hasRole('ADMIN')")
     public String autoSync(@RequestParam(required = false) String continueAfter, RedirectAttributes redirect, Locale locale) {
-        InvoiceAutoSyncResult result = service.run(CustomSecurityContext.getStoreId(), parseTime(continueAfter));
+        InvoiceAutoSyncResult result = service.run(CustomSecurityContext.getStoreId(), continueAfter);
         if (!result.configured()) {
             redirect.addFlashAttribute(ERROR, text(locale, "payments.sync.notConfigured"));
             return BACKLOG_LIST;
@@ -52,7 +50,7 @@ public class InvoiceAutoSyncController {
         redirect.addFlashAttribute(NOTICE, summary(result, locale));
         if (result.continueAfter() != null) {
             // the button on the list sends it back, so the next run starts where this one stopped
-            redirect.addFlashAttribute("invoiceAutoSyncContinueAfter", result.continueAfter().toString());
+            redirect.addFlashAttribute("invoiceAutoSyncContinueAfter", result.continueAfter());
         }
         return BACKLOG_LIST;
     }
@@ -73,14 +71,6 @@ public class InvoiceAutoSyncController {
             parts.add(text(locale, "deliveries.list.invoiceAutoSync.result.remaining", result.remaining()));
         }
         return String.join(" ", parts);
-    }
-
-    private static LocalDateTime parseTime(String value) {
-        try {
-            return value == null || value.isBlank() ? null : LocalDateTime.parse(value);
-        } catch (DateTimeParseException e) {
-            return null;
-        }
     }
 
     private String text(Locale locale, String key, Object... args) {

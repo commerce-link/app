@@ -303,7 +303,7 @@ class InvoiceAutoSyncServiceTest {
         // then
         assertThat(result.noInvoice()).isEqualTo(1);
         assertThat(result.remaining()).isEqualTo(2);
-        assertThat(result.continueAfter()).isEqualTo(DAY);
+        assertThat(result.continueAfter()).isEqualTo(InvoiceAutoSyncService.placeOf(delivery("11111111-aaaa", "ZK/1", DAY)));
     }
 
     @Test
@@ -313,11 +313,51 @@ class InvoiceAutoSyncServiceTest {
         when(provider.fetchInvoicesByOrderId("ZK/2", InvoiceDirection.Purchase)).thenReturn(List.of());
 
         // when
-        InvoiceAutoSyncResult result = service.run(STORE, DAY);
+        InvoiceAutoSyncResult result = service.run(STORE, InvoiceAutoSyncService.placeOf(delivery("11111111-aaaa", "ZK/1", DAY)));
 
         // then
         assertThat(result.checked()).isEqualTo(1);
         verify(provider, never()).fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase);
+    }
+
+    @Test
+    void deliveryStillOnItsWayIsSyncedAfterTheReceivedOnes() {
+        // given
+        Delivery onItsWay = delivery("11111111-aaaa", "ZK/1", null);
+        Delivery received = delivery("22222222-bbbb", "ZK/2", DAY);
+        backlogWithTimeToSpare(received);
+        when(deliveriesRepository.findInTransit(STORE)).thenReturn(List.of(asListed(onItsWay)));
+        when(deliveriesRepository.findById(STORE, "11111111-aaaa")).thenReturn(onItsWay);
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice("inv-1")));
+        when(provider.fetchInvoicesByOrderId("ZK/2", InvoiceDirection.Purchase)).thenReturn(List.of(invoice("inv-2")));
+        InvoiceSyncPreview first = preview(50.0);
+        InvoiceSyncPreview second = preview(50.0);
+        when(previewBuilder.build(STORE, "11111111-aaaa", "inv-1")).thenReturn(first);
+        when(previewBuilder.build(STORE, "22222222-bbbb", "inv-2")).thenReturn(second);
+        when(invoiceSyncService.apply(STORE, first)).thenReturn(true);
+        when(invoiceSyncService.apply(STORE, second)).thenReturn(true);
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.synced()).containsExactly(received.getShortenedDeliveryId(), onItsWay.getShortenedDeliveryId());
+    }
+
+    @Test
+    void deliveryOnItsWayWithAnInvoiceAlreadyIsNotChecked() {
+        // given
+        Delivery invoiced = delivery("11111111-aaaa", "ZK/1", null);
+        invoiced.setInvoiced(true);
+        backlogWithTimeToSpare();
+        when(deliveriesRepository.findInTransit(STORE)).thenReturn(List.of(invoiced));
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.checked()).isZero();
+        verifyNoInteractions(provider);
     }
 
     @Test
