@@ -34,7 +34,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Controller
 @PreAuthorize("!hasRole('SUPER_ADMIN')")
@@ -82,12 +81,13 @@ class WarehouseItemController {
 
     @GetMapping("/dashboard/warehouse/items/available")
     @ResponseBody
-    List<AvailableWarehouseItemDto> availableWarehouseItems(@RequestParam(defaultValue = "") String category) {
-        List<String> categories = category.isBlank() ? List.of() : List.of(category);
-        return warehouseRepository.findAllFiltered(getStoreId(), categories, List.of(FulfilmentStatus.Ordered, FulfilmentStatus.Delivered))
-                .stream()
-                .map(AvailableWarehouseItemDto::from)
-                .collect(Collectors.toList());
+    List<AvailableWarehouseItemDto> availableWarehouseItems(@RequestParam(defaultValue = "") String category,
+                                                            @RequestParam(defaultValue = "") String codes) {
+        // with the line's codes the whole store is read: an item with its EAN counts in any category
+        List<String> categories = category.isBlank() || !codes.isBlank() ? List.of() : List.of(category);
+        List<WarehouseItem> items = warehouseRepository.findAllFiltered(getStoreId(), categories,
+                List.of(FulfilmentStatus.Ordered, FulfilmentStatus.Delivered));
+        return AvailableWarehouseItems.select(items, category, codes);
     }
 
     @GetMapping("/dashboard/warehouse/items/{itemId}")

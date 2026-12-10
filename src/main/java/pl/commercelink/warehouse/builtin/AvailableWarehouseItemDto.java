@@ -3,6 +3,9 @@ package pl.commercelink.warehouse.builtin;
 import pl.commercelink.orders.FulfilmentStatus;
 import pl.commercelink.warehouse.api.ItemCondition;
 
+/**
+ * @param sameEan the item carries one of the EANs of the order line it is offered for, whatever its category
+ */
 public record AvailableWarehouseItemDto(
         String itemId,
         String category,
@@ -11,10 +14,11 @@ public record AvailableWarehouseItemDto(
         String serialNo,
         int qty,
         FulfilmentStatus status,
-        ItemCondition condition
+        ItemCondition condition,
+        boolean sameEan
 ) {
 
-    static AvailableWarehouseItemDto from(WarehouseItem item) {
+    static AvailableWarehouseItemDto from(WarehouseItem item, boolean sameEan) {
         return new AvailableWarehouseItemDto(
                 item.getItemId(),
                 item.getCategory(),
@@ -23,7 +27,8 @@ public record AvailableWarehouseItemDto(
                 item.getSerialNo(),
                 item.getQty(),
                 item.getStatus(),
-                item.getCondition()
+                item.getCondition(),
+                sameEan
         );
     }
 }
