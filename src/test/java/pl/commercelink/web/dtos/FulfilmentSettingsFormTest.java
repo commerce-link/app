@@ -222,4 +222,53 @@ class FulfilmentSettingsFormTest {
         assertThat(saved.isCanUseGlobalSuppliers()).isTrue();
         assertThat(saved.getInventoryCacheTtlMinutes()).isEqualTo(15);
     }
+
+    @Test
+    void theFallbackMinProfitIsReadFromTheStoreAndSurvivesASupplierConnectionChange() {
+        // given
+        Store store = new Store();
+        FulfilmentConfiguration stored = new FulfilmentConfiguration();
+        stored.setAutomatedAllocationFallbackMinProfit(25);
+        store.setFulfilmentConfiguration(stored);
+
+        // when
+        FulfilmentSettingsForm shown = FulfilmentSettingsForm.from(store);
+        FulfilmentConfiguration copy = stored.withConnections(List.of());
+
+        // then
+        assertThat(shown.getAutomatedAllocationFallbackMinProfit()).isEqualTo("25");
+        assertThat(copy.getAutomatedAllocationFallbackMinProfit()).isEqualTo(25);
+    }
+
+    @Test
+    void aBlankFallbackMinProfitIsSavedAsNoneAndZeroAsZero() {
+        // given
+        FulfilmentSettingsForm blank = valid();
+        blank.setAutomatedAllocationFallbackMinProfit("  ");
+        FulfilmentSettingsForm zero = valid();
+        zero.setAutomatedAllocationFallbackMinProfit("0");
+
+        // when
+        FulfilmentConfiguration withoutFallback = blank.toFulfilmentConfiguration(new Store());
+        FulfilmentConfiguration withZero = zero.toFulfilmentConfiguration(new Store());
+
+        // then
+        assertThat(blank.validate()).isEmpty();
+        assertThat(withoutFallback.getAutomatedAllocationFallbackMinProfit()).isNull();
+        assertThat(withZero.getAutomatedAllocationFallbackMinProfit()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "12.5", "abc", "100000"})
+    void aFallbackMinProfitThatIsNotAWholeAmountIsRejected(String value) {
+        // given
+        FulfilmentSettingsForm form = valid();
+        form.setAutomatedAllocationFallbackMinProfit(value);
+
+        // when
+        Map<String, String> errors = form.validate();
+
+        // then
+        assertThat(errors).containsEntry("automatedAllocationFallbackMinProfit", "store.fulfilment.fallbackMinProfit.invalid");
+    }
 }

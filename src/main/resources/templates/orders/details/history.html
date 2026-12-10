@@ -33,9 +33,13 @@
 
 <th:block th:fragment="event(e)">
     <time th:text="${e.at()}"></time>
-    <p class="cl-timeline-title"
+    <p class="cl-timeline-title" th:if="${e.allocations().isEmpty()}"
        th:text="${e.argKey() != null} ? #{${e.titleKey()}(${#messages.msg(e.argKey())})}
                : (${e.arg() != null} ? #{${e.titleKey()}(${e.arg()})} : #{${e.titleKey()}})"></p>
+    <p class="cl-timeline-title" th:unless="${e.allocations().isEmpty()}">
+        <span th:text="#{${e.titleKey()}}"></span>
+        <th:block th:each="a, status : ${e.allocations()}"><span th:text="#{order.event.automatedAllocation.item(${a.item()}, ${a.qty()}, ${a.supplier()}, ${a.price()}, ${a.profit()})} + (${status.last} ? '' : ';')"></span> </th:block>
+    </p>
 </th:block>
 
 <!--/* Plain name= attributes, not th:field: on an order without a review yet, th:field="*{review.referenceNo}"

@@ -6,6 +6,7 @@ public class SupplierSelectionForm {
     private ConnectionMode mode = ConnectionMode.GLOBAL;
     private boolean includeInPricing = true;
     private boolean includeInFulfilment = true;
+    private boolean automatedOrderAllocation;
     private String externalSupplierId;
     private String feedSchedule;
     private String identity;
@@ -59,6 +60,14 @@ public class SupplierSelectionForm {
 
     public void setIncludeInFulfilment(boolean includeInFulfilment) {
         this.includeInFulfilment = includeInFulfilment;
+    }
+
+    public boolean isAutomatedOrderAllocation() {
+        return automatedOrderAllocation;
+    }
+
+    public void setAutomatedOrderAllocation(boolean automatedOrderAllocation) {
+        this.automatedOrderAllocation = automatedOrderAllocation;
     }
 
     public String getExternalSupplierId() {
