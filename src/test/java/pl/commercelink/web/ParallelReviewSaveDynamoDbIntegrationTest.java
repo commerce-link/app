@@ -182,6 +182,6 @@ class ParallelReviewSaveDynamoDbIntegrationTest {
                 messageSource, mock(OptimisticLockingExecutor.class), placement,
                 new ProductsAddReview(products, inventory, pimCatalog, brandMapper, messageSource, aliases,
                         new ManagedCategoryProducts(products, placement, aliases, pimEntryRequester)),
-                pimEntryRequester);
+                pimEntryRequester, mock(pl.commercelink.web.catalog.ProductPimLink.class));
     }
 }

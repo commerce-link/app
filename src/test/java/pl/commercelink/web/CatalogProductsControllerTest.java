@@ -54,6 +54,7 @@ import pl.commercelink.testsupport.RetryingOptimisticLockingExecutor;
 import pl.commercelink.web.catalog.CatalogAccess;
 import pl.commercelink.web.catalog.CategoryFilter;
 import pl.commercelink.web.catalog.CategoryPageModel;
+import pl.commercelink.web.catalog.ProductPimLink;
 import pl.commercelink.web.catalog.ProductRow;
 import pl.commercelink.web.catalog.ProductsAddReview;
 import pl.commercelink.web.catalog.ProductStatus;
@@ -139,6 +140,8 @@ class CatalogProductsControllerTest {
     private OptimisticLockingExecutor optimisticLockingExecutor;
     @Mock
     private CatalogPlacement catalogPlacement;
+    @Mock
+    private ProductPimLink pimLink;
 
     private ProductCatalog catalog;
     private CategoryDefinition gpu;
@@ -175,7 +178,7 @@ class CatalogProductsControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(new CatalogProductsController(access, productRepository, storesRepository,
                 recommendationEngine, inventory, marketplaces, pimCategoryOptions, supplierLabels, pimCatalog,
                 brandMapper, messageSource, optimisticLockingExecutor, catalogPlacement,
-                addReview(), pimEntryRequester))
+                addReview(), pimEntryRequester, pimLink))
                 .build();
     }
 
@@ -1774,6 +1777,92 @@ class CatalogProductsControllerTest {
         verify(productRepository).save(any(Product.class));
     }
 
+    /**
+     * Another product of the category without an entry (a pending one, or one just unlinked) must not break the save of
+     * a product that joins an entry: its missing pim id is simply not one of the entry's ids.
+     */
+    @Test
+    void savingAProductThatJoinsAnEntryBesideAProductWithoutAnEntrySaves() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product pending = new Product(gpu.getCategoryId(), null, "4719331361699", "MFN-1", null, "l", "MSI RTX 5070", "Default");
+        pending.setProductId("p1");
+        Product withoutEntry = new Product(gpu.getCategoryId(), null, "5901234567890", "MFN-2", "MSI", "l", "Other", "Default");
+        withoutEntry.setProductId("p2");
+        when(access.requireProduct(gpu, "p1")).thenReturn(pending);
+        when(productRepository.findAll(gpu.getCategoryId())).thenReturn(List.of(pending, withoutEntry));
+        PimEntry entry = mock(PimEntry.class);
+        when(entry.pimId()).thenReturn("pim-9");
+        when(entry.brand()).thenReturn("msi");
+        when(pimView.findByGtin("4719331361600")).thenReturn(Optional.of(entry));
+        when(brandMapper.unifyBrand("msi")).thenReturn("MSI");
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1")
+                        .param("name", "MSI RTX 5070").param("ean", "4719331361600").param("manufacturerCode", "MFN-1")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("enabled", "true"))
+                .andExpect(redirectedUrl(categoryPath() + "?status=active"))
+                .andExpect(flash().attribute("settingsSavedMessage", "product.saved.pimAttached"));
+
+        // then
+        verify(productRepository).save(pending);
+        assertThat(pending.getPimId()).isEqualTo("pim-9");
+    }
+
+    /**
+     * Corrected codes that lead to no entry: another product without an entry is no duplicate for that alone (its missing
+     * pim id is no entry's id), and the empty set of entry ids must not be asked about it.
+     */
+    @Test
+    void savingCorrectedCodesThatLeadToNoEntryBesideAProductWithoutAnEntrySaves() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product pending = new Product(gpu.getCategoryId(), null, "4719331361699", "MFN-1", null, "l", "MSI RTX 5070", "Default");
+        pending.setProductId("p1");
+        Product withoutEntry = new Product(gpu.getCategoryId(), null, "5901234567890", "MFN-2", "MSI", "l", "Other", "Default");
+        withoutEntry.setProductId("p2");
+        when(access.requireProduct(gpu, "p1")).thenReturn(pending);
+        when(productRepository.findAll(gpu.getCategoryId())).thenReturn(List.of(pending, withoutEntry));
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1")
+                        .param("name", "MSI RTX 5070").param("ean", "4006381333931").param("manufacturerCode", "MFN-1")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("enabled", "true"))
+                .andExpect(redirectedUrl(categoryPath() + "?status=active"))
+                .andExpect(flash().attribute("settingsSavedMessage", "product.saved"));
+
+        // then
+        verify(productRepository).save(pending);
+        assertThat(pending.getEan()).isEqualTo("4006381333931");
+        assertThat(pending.getPimId()).isNull();
+    }
+
+    /** The EAN rule holds for a product without an entry too: its EAN alone makes the corrected product a duplicate. */
+    @Test
+    void codesCorrectedToTheEanOfAProductWithoutAnEntryAreADuplicate() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product pending = new Product(gpu.getCategoryId(), null, "4719331361699", "MFN-1", null, "l", "MSI RTX 5070", "Default");
+        pending.setProductId("p1");
+        Product withoutEntry = new Product(gpu.getCategoryId(), null, "5901234567890", "MFN-2", "MSI", "l", "Other", "Default");
+        withoutEntry.setProductId("p2");
+        when(access.requireProduct(gpu, "p1")).thenReturn(pending);
+        when(productRepository.findAll(gpu.getCategoryId())).thenReturn(List.of(pending, withoutEntry));
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1").header("X-Requested-With", "fetch")
+                        .param("name", "MSI RTX 5070").param("ean", "5901234567890").param("manufacturerCode", "MFN-1")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("enabled", "true"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(model().attribute("errors", hasEntry("ean", "product.error.duplicate")));
+
+        // then
+        verify(productRepository, never()).save(any());
+    }
+
     @Test
     void pendingProductCorrectedToAnotherProductsCodeIsNotADuplicate() throws Exception {
         // given
@@ -1966,7 +2055,7 @@ class CatalogProductsControllerTest {
         MockMvc real = MockMvcBuilders.standaloneSetup(new CatalogProductsController(access, productRepository, storesRepository,
                 recommendationEngine, inventory, marketplaces, pimCategoryOptions, supplierLabels, pimCatalog,
                 brandMapper, messageSource, RetryingOptimisticLockingExecutor.create(), catalogPlacement,
-                addReview(), pimEntryRequester))
+                addReview(), pimEntryRequester, pimLink))
                 .build();
 
         // when / then
@@ -1991,6 +2080,215 @@ class CatalogProductsControllerTest {
     }
 
     /** The review as the application wires it, over this test's mocks. */
+    private Product linkable(String pimId) {
+        Product product = new Product(gpu.getCategoryId(), pimId, "5901234567890", "M", "MSI", "L", "MSI RTX 5070", "Default");
+        product.setProductId("p1");
+        lenient().when(access.requireProduct(gpu, "p1")).thenReturn(product);
+        return product;
+    }
+
+    @Test
+    void linkingRedirectsBackToTheProductPage() throws Exception {
+        // given
+        Product product = linkable(null);
+        PimEntry entry = mock(PimEntry.class);
+        when(entry.name()).thenReturn("Karta G1");
+        when(pimLink.link(STORE_ID, product, "G1")).thenReturn(new ProductPimLink.Outcome(entry, null));
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", "G1").param("status", "all"))
+                .andExpect(redirectedUrl(categoryPath() + "/products/p1?status=all"));
+        verify(catalogPlacement).evict(STORE_ID);
+        verify(messageSource).getMessage(eq("product.pim.linked"), any(), any(Locale.class));
+    }
+
+    @Test
+    void refusedLinkRendersTheErrorAtTheField() throws Exception {
+        // given
+        Product product = linkable(null);
+        when(pimLink.link(STORE_ID, product, "G1")).thenReturn(new ProductPimLink.Outcome(null, ProductPimLink.UNKNOWN));
+
+        // when
+        var result = mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", "G1")
+                        .header("X-Requested-With", "fetch"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(view().name("catalog/product :: pimLink"))
+                .andReturn();
+
+        // then
+        CatalogProductsController.PimLinkView view =
+                (CatalogProductsController.PimLinkView) result.getModelAndView().getModel().get("pimLink");
+        assertThat(view.error()).isEqualTo(ProductPimLink.UNKNOWN);
+        assertThat(view.typedPimId()).isEqualTo("G1");
+        verify(catalogPlacement, never()).evict(any());
+    }
+
+    @Test
+    void refusedLinkWithoutJavaScriptRendersTheWholePage() throws Exception {
+        // given
+        Product product = linkable(null);
+        when(pimLink.link(STORE_ID, product, "")).thenReturn(new ProductPimLink.Outcome(null, ProductPimLink.BLANK));
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", ""))
+                .andExpect(status().isOk())
+                .andExpect(view().name("catalog/product"))
+                .andExpect(model().attributeExists("form", "pimLink"));
+    }
+
+    @Test
+    void detachRedirectsBackToTheProductPage() throws Exception {
+        // given
+        Product product = linkable("G1");
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p1/pim/detach"))
+                .andExpect(redirectedUrl(categoryPath() + "/products/p1?status=active"));
+        verify(pimLink).detach(product);
+        verify(catalogPlacement).evict(STORE_ID);
+        verify(messageSource).getMessage(eq("product.pim.detached"), any(), any(Locale.class));
+    }
+
+    @Test
+    void linkInAnAutomaticCategoryIsRefused() throws Exception {
+        // given
+        linkable(null);
+        gpu.setType(CategoryDefinitionType.Dynamic);
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", "G1"))
+                .andExpect(redirectedUrl(categoryPath()));
+        mvc.perform(post(categoryPath() + "/products/p1/pim/detach"))
+                .andExpect(redirectedUrl(categoryPath()));
+        verifyNoInteractions(pimLink);
+    }
+
+    @Test
+    void linkOfAnotherStoresProductIs404() throws Exception {
+        // given
+        when(access.requireProduct(gpu, "p9")).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p9/pim").param("pimId", "G1")).andExpect(status().isNotFound());
+        mvc.perform(post(categoryPath() + "/products/p9/pim/detach")).andExpect(status().isNotFound());
+        verifyNoInteractions(pimLink);
+    }
+
+    @Test
+    void concurrentSaveIsAnsweredAtThePimLinkForm() throws Exception {
+        // given
+        Product product = linkable(null);
+        when(pimLink.link(STORE_ID, product, "G1")).thenThrow(new ConditionalCheckFailedException("conflict"));
+
+        // when
+        var result = mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", "G1"))
+                .andExpect(status().isUnprocessableEntity())
+                .andReturn();
+
+        // then
+        CatalogProductsController.PimLinkView view =
+                (CatalogProductsController.PimLinkView) result.getModelAndView().getModel().get("pimLink");
+        assertThat(view.error()).isEqualTo("product.conflict");
+        verify(catalogPlacement, never()).evict(any());
+    }
+
+    /** A lost race saved nothing: the card still shows the link and its "Unlink", not the state the save never reached. */
+    @Test
+    void concurrentSaveOnDetachKeepsTheLinkOnThePage() throws Exception {
+        // given
+        Product product = linkable("G1");
+        doAnswer(invocation -> {
+            product.setPimId(null);
+            throw new ConditionalCheckFailedException("conflict");
+        }).when(pimLink).detach(product);
+
+        // when
+        var result = mvc.perform(post(categoryPath() + "/products/p1/pim/detach"))
+                .andExpect(status().isUnprocessableEntity())
+                .andReturn();
+
+        // then
+        CatalogProductsController.PimLinkView view =
+                (CatalogProductsController.PimLinkView) result.getModelAndView().getModel().get("pimLink");
+        assertThat(view.pimId()).isEqualTo("G1");
+        assertThat(view.error()).isEqualTo("product.conflict");
+        assertThat(product.getPimId()).isEqualTo("G1");
+        verify(catalogPlacement, never()).evict(any());
+    }
+
+    /** The same id with nothing new to take is not announced as a link: the entry's changes may not have arrived yet. */
+    @Test
+    void linkThatChangedNothingSaysSo() throws Exception {
+        // given
+        Product product = linkable("G1");
+        PimEntry entry = mock(PimEntry.class);
+        when(entry.name()).thenReturn("Karta G1");
+        when(pimLink.link(STORE_ID, product, "G1")).thenReturn(new ProductPimLink.Outcome(entry, null, false));
+
+        // when / then
+        mvc.perform(post(categoryPath() + "/products/p1/pim").param("pimId", "G1"))
+                .andExpect(redirectedUrl(categoryPath() + "/products/p1?status=active"));
+        verify(messageSource).getMessage(eq("product.pim.unchanged"), any(), any(Locale.class));
+    }
+
+    @Test
+    void mainFormStillIgnoresAPostedPimId() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product product = linkable("pim-1");
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1")
+                        .param("name", "n").param("ean", "5901234567890").param("manufacturerCode", "M")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("pimId", "forged").param("existingPimId", "forged"))
+                .andExpect(redirectedUrl(categoryPath() + "?status=active"));
+
+        // then
+        assertThat(product.getPimId()).isEqualTo("pim-1");
+        verifyNoInteractions(pimLink);
+    }
+
+    @Test
+    void productPageCarriesThePimLinkOfAnExistingProductOnly() throws Exception {
+        // given
+        linkable("G1");
+        PimEntry entry = mock(PimEntry.class);
+        when(entry.name()).thenReturn("Karta G1");
+        when(pimLink.entryOf(STORE_ID, "G1")).thenReturn(Optional.of(entry));
+
+        // when
+        var result = mvc.perform(get(categoryPath() + "/products/p1")).andExpect(status().isOk()).andReturn();
+        mvc.perform(get(categoryPath() + "/products/new"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("pimLink", nullValue()));
+
+        // then
+        CatalogProductsController.PimLinkView view =
+                (CatalogProductsController.PimLinkView) result.getModelAndView().getModel().get("pimLink");
+        assertThat(view.pimId()).isEqualTo("G1");
+        assertThat(view.entryName()).isEqualTo("Karta G1");
+        assertThat(view.entryKnown()).isTrue();
+        assertThat(view.linkAction()).isEqualTo(categoryPath() + "/products/p1/pim");
+        assertThat(view.detachAction()).isEqualTo(categoryPath() + "/products/p1/pim/detach");
+    }
+
+    @Test
+    void productPageSaysWhenTheIndexDoesNotKnowTheLinkedEntry() throws Exception {
+        // given
+        linkable("gone");
+        when(pimLink.entryOf(STORE_ID, "gone")).thenReturn(Optional.empty());
+
+        // when
+        var result = mvc.perform(get(categoryPath() + "/products/p1")).andExpect(status().isOk()).andReturn();
+
+        // then
+        CatalogProductsController.PimLinkView view =
+                (CatalogProductsController.PimLinkView) result.getModelAndView().getModel().get("pimLink");
+        assertThat(view.entryKnown()).isFalse();
+        assertThat(view.entryName()).isNull();
+    }
+
     private ProductsAddReview addReview() {
         StorePimAliases aliases = new StorePimAliases(pimCatalog);
         return new ProductsAddReview(productRepository, inventory, pimCatalog, brandMapper, messageSource, aliases,

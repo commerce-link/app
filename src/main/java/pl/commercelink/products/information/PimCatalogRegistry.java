@@ -18,11 +18,9 @@ import pl.commercelink.products.ProductCatalogRepository;
 import pl.commercelink.products.ProductRepository;
 import pl.commercelink.provider.EventBindingRegistrar;
 import pl.commercelink.starter.secrets.SecretsManager;
-import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.taxonomy.TaxonomyCategoryEnrichment;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,7 +29,6 @@ import java.util.ServiceLoader;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
 
 @Slf4j
 @Configuration
@@ -50,30 +47,18 @@ public class PimCatalogRegistry {
         return thread;
     });
     private final AtomicBoolean refreshPending = new AtomicBoolean(false);
-    private final Supplier<List<String>> storeIds;
-    private final StoreEntryCodeHistory codeHistory;
     private final ApplicationEventPublisher events;
 
-    /** Test seam: wires the entry handlers onto an already built catalog, with no stores and no code history. */
+    /** Test seam: wires the entry handlers onto an already built catalog. */
     PimCatalogRegistry(PimCatalog catalog, ProductRepository productRepository,
                        ProductCatalogRepository productCatalogRepository) {
-        this(catalog, productRepository, productCatalogRepository, List::of, new StoreEntryCodeHistory(Clock.systemUTC()));
-    }
-
-    /** Test seam: as above, with the stores whose entries the code history records before each refresh. */
-    PimCatalogRegistry(PimCatalog catalog, ProductRepository productRepository,
-                       ProductCatalogRepository productCatalogRepository, Supplier<List<String>> storeIds,
-                       StoreEntryCodeHistory codeHistory) {
-        this(catalog, productRepository, productCatalogRepository, storeIds, codeHistory, event -> { });
+        this(catalog, productRepository, productCatalogRepository, event -> { });
     }
 
     /** Test seam: as above, publishing {@link PimIndexRefreshed} to the given publisher. */
     PimCatalogRegistry(PimCatalog catalog, ProductRepository productRepository,
-                       ProductCatalogRepository productCatalogRepository, Supplier<List<String>> storeIds,
-                       StoreEntryCodeHistory codeHistory, ApplicationEventPublisher events) {
+                       ProductCatalogRepository productCatalogRepository, ApplicationEventPublisher events) {
         this.catalog = catalog;
-        this.storeIds = storeIds;
-        this.codeHistory = codeHistory;
         this.events = events;
         registerEntryHandlers(productRepository, productCatalogRepository);
     }
@@ -83,7 +68,7 @@ public class PimCatalogRegistry {
     PimCatalogRegistry(SqsAsyncClient sqsAsyncClient, ProductRepository productRepository,
                        ProductCatalogRepository productCatalogRepository,
                        SecretsManager secretsManager, @Lazy TaxonomyCategoryEnrichment taxonomyCategoryEnrichment,
-                       StoresRepository storesRepository, ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events) {
 
         PimCatalogDescriptor descriptor = resolveDescriptor(
                 ServiceLoader.load(PimCatalogDescriptor.class).stream().map(ServiceLoader.Provider::get).toList());
@@ -94,8 +79,6 @@ public class PimCatalogRegistry {
         }
 
         this.catalog = descriptor.create(configuration, Map.of("sqsAsyncClient", sqsAsyncClient));
-        this.storeIds = storesRepository::findAllStoreIds;
-        this.codeHistory = new StoreEntryCodeHistory(Clock.systemUTC());
         this.events = events;
 
         registerEntryHandlers(productRepository, productCatalogRepository);
@@ -109,8 +92,7 @@ public class PimCatalogRegistry {
 
     private void registerEntryHandlers(ProductRepository productRepository,
                                        ProductCatalogRepository productCatalogRepository) {
-        StoreEntryPinning storeEntryPinning = new StoreEntryPinning(productRepository, productCatalogRepository,
-                codeHistory);
+        StoreEntryPinning storeEntryPinning = new StoreEntryPinning(productRepository, productCatalogRepository);
         catalog.onEntryAdded(event -> onEntryAdded(event, storeEntryPinning, productRepository));
         catalog.onEntryDeleted(event -> onEntryDeleted(event, storeEntryPinning));
     }
@@ -121,16 +103,13 @@ public class PimCatalogRegistry {
             attachEntryToProducts(event, productRepository);
         } else if (event.clonedFromPimId() != null && !event.clonedFromPimId().isBlank()) {
             // the delayed announcement of a new clone refreshes the copy itself, synchronously, so no background
-            // refresh follows; the codes of the store entries go to the history first, as before every refresh, so a
-            // later code-change event still finds what it removed
-            rememberStoreEntryCodes();
+            // refresh follows
             storeEntryPinning.onCloneAnnounced(event, catalog);
             return;
         } else {
             storeEntryPinning.onStoreEntryAnnounced(event, catalog);
         }
-        // the in-memory index must learn about the entry; only after pinning, so the pinning still reads the codes
-        // before the change and lookups see a consistent state
+        // the in-memory index must learn about the entry; only after pinning, so lookups see a consistent state
         requestRefresh();
     }
 
@@ -150,7 +129,6 @@ public class PimCatalogRegistry {
         try {
             refreshExecutor.execute(() -> {
                 refreshPending.set(false);
-                rememberStoreEntryCodes();
                 try {
                     catalog.refresh();
                 } catch (Exception e) {
@@ -189,23 +167,6 @@ public class PimCatalogRegistry {
 
     private boolean shuttingDown() {
         return Thread.currentThread().isInterrupted() || refreshExecutor.isShutdown();
-    }
-
-    // before the copy is replaced: an event handled after this refresh still finds the codes its edit removed
-    private void rememberStoreEntryCodes() {
-        try {
-            for (String storeId : storeIds.get()) {
-                if (storeId == null || storeId.isBlank()) {
-                    continue;
-                }
-                codeHistory.remember(catalog.withStoreData(storeId).findAll().stream()
-                        .filter(entry -> storeId.equals(entry.ownerStoreId()))
-                        .toList());
-            }
-        } catch (RuntimeException e) {
-            // without the history a removed code may leave a product pinned, as before; the refresh itself must run
-            log.warn("Codes of store entries not recorded before the PIM index refresh: {}", e.toString());
-        }
     }
 
     /** Global entries only: a store's own entries are pinned by {@link StoreEntryPinning}. */
