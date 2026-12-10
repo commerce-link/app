@@ -7657,6 +7657,11 @@ a.cl-link-button:hover {
     .cl-page .cl-input-row {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    /* The button takes the whole row under the input: its label is centred, as in a card footer. */
+    .cl-page .cl-input-row > .cl-button {
+        justify-content: center;
+    }
 }
 
 /* --- Add-items dialog (orders and offers) --- */

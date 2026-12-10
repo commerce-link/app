@@ -1777,6 +1777,39 @@ class CatalogProductsControllerTest {
         verify(productRepository).save(any(Product.class));
     }
 
+    /**
+     * Another product of the category without an entry (a pending one, or one just unlinked) must not break the save of
+     * a product that joins an entry: its missing pim id is simply not one of the entry's ids.
+     */
+    @Test
+    void savingAProductThatJoinsAnEntryBesideAProductWithoutAnEntrySaves() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product pending = new Product(gpu.getCategoryId(), null, "4719331361699", "MFN-1", null, "l", "MSI RTX 5070", "Default");
+        pending.setProductId("p1");
+        Product withoutEntry = new Product(gpu.getCategoryId(), null, "5901234567890", "MFN-2", "MSI", "l", "Other", "Default");
+        withoutEntry.setProductId("p2");
+        when(access.requireProduct(gpu, "p1")).thenReturn(pending);
+        when(productRepository.findAll(gpu.getCategoryId())).thenReturn(List.of(pending, withoutEntry));
+        PimEntry entry = mock(PimEntry.class);
+        when(entry.pimId()).thenReturn("pim-9");
+        when(entry.brand()).thenReturn("msi");
+        when(pimView.findByGtin("4719331361600")).thenReturn(Optional.of(entry));
+        when(brandMapper.unifyBrand("msi")).thenReturn("MSI");
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1")
+                        .param("name", "MSI RTX 5070").param("ean", "4719331361600").param("manufacturerCode", "MFN-1")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("enabled", "true"))
+                .andExpect(redirectedUrl(categoryPath() + "?status=active"))
+                .andExpect(flash().attribute("settingsSavedMessage", "product.saved.pimAttached"));
+
+        // then
+        verify(productRepository).save(pending);
+        assertThat(pending.getPimId()).isEqualTo("pim-9");
+    }
+
     @Test
     void pendingProductCorrectedToAnotherProductsCodeIsNotADuplicate() throws Exception {
         // given

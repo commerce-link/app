@@ -77,6 +77,12 @@ class ProductTemplateTest {
 
     private static String rendered(boolean edit, Map<String, String> errors, List<CatalogProductsController.LeadPart> lead,
                                    Consumer<ProductForm> change, CatalogProductsController.PimLinkView pimLink) {
+        return rendered(edit, errors, lead, change, pimLink, Map.of());
+    }
+
+    private static String rendered(boolean edit, Map<String, String> errors, List<CatalogProductsController.LeadPart> lead,
+                                   Consumer<ProductForm> change, CatalogProductsController.PimLinkView pimLink,
+                                   Map<String, Object> extra) {
         Product product = new Product("k1", "pim-1", "4719331361600", "GV-N5080", "Gigabyte", "RTX 5080",
                 "Gigabyte RTX 5080", "Default");
         product.setProductId("p1");
@@ -113,6 +119,7 @@ class ProductTemplateTest {
         variables.put("openClient", true);
         variables.put("redirectTo", null);
         variables.put("pimLink", pimLink);
+        variables.putAll(extra);
         Context context = new Context();
         context.setVariables(variables);
         return EnglishFragmentTemplateEngine.create().process("catalog/product", context);
@@ -442,6 +449,36 @@ class ProductTemplateTest {
                 .contains("autofocus");
         assertThat(renderedWithPimLink(new CatalogProductsController.PimLinkView("pim-1", "Gigabyte RTX 5080", true,
                 "pim-1", null, PIM_ACTION, PIM_ACTION + "/detach"))).doesNotContain("autofocus");
+    }
+
+    /** "Link" and "Unlink" come back to the product page, which tells what happened, not only the list. */
+    @Test
+    void theOutcomeOfAnActionThatCameBackToTheProductPageIsShown() {
+        // when
+        String html = rendered(true, Map.of(), List.of(new CatalogProductsController.LeadPart("EAN 4719331361600", false)),
+                form -> {
+                }, null, Map.of("settingsSavedMessage", "Product RTX 5080 linked to entry RTX 5080."));
+
+        // then
+        assertThat(html).contains("Product RTX 5080 linked to entry RTX 5080.").contains("data-cl-saved-alert");
+        assertThat(html.indexOf("data-cl-saved-alert")).isLessThan(html.indexOf("id=\"product-form\""));
+        assertThat(rendered(true)).doesNotContain("data-cl-saved-alert");
+    }
+
+    /** The product form and the "PIM link" form are two cards of one stack, which puts the gap between them. */
+    @Test
+    void theProductFormAndThePimLinkFormShareOneStack() {
+        // when
+        String html = renderedWithPimLink(new CatalogProductsController.PimLinkView("pim-1", "Gigabyte RTX 5080", true,
+                "pim-1", null, PIM_ACTION, PIM_ACTION + "/detach"));
+
+        // then
+        int stack = html.indexOf("class=\"cl-stack\"");
+        assertThat(stack).isPositive();
+        assertThat(stack).isLessThan(html.indexOf("id=\"product-form\""));
+        String inside = html.substring(stack);
+        assertThat(inside).contains("id=\"product-pim-form\"");
+        assertThat(occurrences(html, "class=\"cl-stack\"")).isEqualTo(1);
     }
 
     /** A product being created has no link to change yet. */

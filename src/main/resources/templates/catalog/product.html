@@ -27,11 +27,16 @@
             <!--/* Support conversations quote the id; otherwise it is only in the address. */-->
             <p th:if="${productId != null}" class="cl-help" th:text="#{product.page.id(${productId})}"></p>
 
+            <!--/* "Link" and "Unlink" come back here rather than to the list: their outcome is told on this page. */-->
+            <div th:replace="~{fragments/settings-form :: savedAlert}"></div>
+
             <div th:if="${prefillNotice != null}" class="cl-alert is-warn" role="status">
                 <i class="fas fa-exclamation-triangle cl-alert-icon" aria-hidden="true"></i>
                 <p class="cl-alert-text" th:text="${prefillNotice}"></p>
             </div>
 
+            <!--/* The product form and the "PIM link" form are two cards of one stack, with the stack's gap between them. */-->
+            <div class="cl-stack">
             <form th:fragment="productForm" id="product-form" class="cl-form" th:action="@{${formAction}}" th:object="${form}"
                   method="post" novalidate data-cl-async
                   th:attr="data-cl-redirect=${redirectTo}, data-error-message=#{form.save.failed}">
@@ -387,6 +392,7 @@
                     </div>
                 </div>
             </form>
+            </div>
 
             <dialog th:replace="~{fragments/confirm-dialog :: dialog}"></dialog>
         </div>

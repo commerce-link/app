@@ -478,7 +478,8 @@ public class CatalogProductsController {
             boolean taken = productRepository.findAll(category.getCategoryId()).stream()
                     .filter(other -> !other.getProductId().equals(product.getProductId()))
                     .anyMatch(other -> key.matches(InventoryKey.fromProduct(other))
-                            || joinedPimIds.contains(other.getPimId()));
+                            // a product without an entry holds none of its ids; the immutable set throws on null
+                            || other.getPimId() != null && joinedPimIds.contains(other.getPimId()));
             if (taken) {
                 return rejected(renderProduct(catalog, category, store, product, form, product.getPimId(),
                         Map.of("ean", DUPLICATE), null, currentFilter, model, locale), PRODUCT_FRAGMENT, async, response);
