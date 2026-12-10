@@ -1810,6 +1810,59 @@ class CatalogProductsControllerTest {
         assertThat(pending.getPimId()).isEqualTo("pim-9");
     }
 
+    /**
+     * Corrected codes that lead to no entry: another product without an entry is no duplicate for that alone (its missing
+     * pim id is no entry's id), and the empty set of entry ids must not be asked about it.
+     */
+    @Test
+    void savingCorrectedCodesThatLeadToNoEntryBesideAProductWithoutAnEntrySaves() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product pending = new Product(gpu.getCategoryId(), null, "4719331361699", "MFN-1", null, "l", "MSI RTX 5070", "Default");
+        pending.setProductId("p1");
+        Product withoutEntry = new Product(gpu.getCategoryId(), null, "5901234567890", "MFN-2", "MSI", "l", "Other", "Default");
+        withoutEntry.setProductId("p2");
+        when(access.requireProduct(gpu, "p1")).thenReturn(pending);
+        when(productRepository.findAll(gpu.getCategoryId())).thenReturn(List.of(pending, withoutEntry));
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1")
+                        .param("name", "MSI RTX 5070").param("ean", "4006381333931").param("manufacturerCode", "MFN-1")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("enabled", "true"))
+                .andExpect(redirectedUrl(categoryPath() + "?status=active"))
+                .andExpect(flash().attribute("settingsSavedMessage", "product.saved"));
+
+        // then
+        verify(productRepository).save(pending);
+        assertThat(pending.getEan()).isEqualTo("4006381333931");
+        assertThat(pending.getPimId()).isNull();
+    }
+
+    /** The EAN rule holds for a product without an entry too: its EAN alone makes the corrected product a duplicate. */
+    @Test
+    void codesCorrectedToTheEanOfAProductWithoutAnEntryAreADuplicate() throws Exception {
+        // given
+        gpu.getPriceDefinitions().add(new PriceDefinition(1.0, 0, 0, 0, 0, "Default"));
+        Product pending = new Product(gpu.getCategoryId(), null, "4719331361699", "MFN-1", null, "l", "MSI RTX 5070", "Default");
+        pending.setProductId("p1");
+        Product withoutEntry = new Product(gpu.getCategoryId(), null, "5901234567890", "MFN-2", "MSI", "l", "Other", "Default");
+        withoutEntry.setProductId("p2");
+        when(access.requireProduct(gpu, "p1")).thenReturn(pending);
+        when(productRepository.findAll(gpu.getCategoryId())).thenReturn(List.of(pending, withoutEntry));
+
+        // when
+        mvc.perform(post(categoryPath() + "/products/p1").header("X-Requested-With", "fetch")
+                        .param("name", "MSI RTX 5070").param("ean", "5901234567890").param("manufacturerCode", "MFN-1")
+                        .param("availabilityType", "BasedOnSupply").param("pricingGroup", "Default")
+                        .param("enabled", "true"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(model().attribute("errors", hasEntry("ean", "product.error.duplicate")));
+
+        // then
+        verify(productRepository, never()).save(any());
+    }
+
     @Test
     void pendingProductCorrectedToAnotherProductsCodeIsNotADuplicate() throws Exception {
         // given

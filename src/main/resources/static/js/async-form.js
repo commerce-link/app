@@ -87,6 +87,17 @@
         });
     }
 
+    // The outcome of an earlier action on this page ("saved", "linked", a refused disconnect) is out of date once the
+    // server answered this form, a refusal included: left in place it would stand beside the new error. An outcome the
+    // answer draws inside the form itself stays.
+    function clearEarlierOutcomes(next) {
+        document.querySelectorAll('[data-cl-saved-alert]').forEach(function (alert) {
+            if (!next.contains(alert)) {
+                alert.remove();
+            }
+        });
+    }
+
     function body(form) {
         var data = new FormData(form);
         return form.enctype === 'multipart/form-data' ? data : new URLSearchParams(data);
@@ -147,6 +158,7 @@
                     showToast(document.body.getAttribute('data-cl-server-error') || form.getAttribute('data-error-message'), 'danger');
                     return;
                 }
+                clearEarlierOutcomes(next);
                 if (result.status === 422) {
                     keepChosenFiles(form, next);
                 }
@@ -165,10 +177,6 @@
                 }
                 var message = next.getAttribute('data-success-message');
                 if (message) {
-                    // An outcome left on the page by an earlier reload (e.g. "switched on") would contradict this one.
-                    document.querySelectorAll('[data-cl-saved-alert]').forEach(function (alert) {
-                        alert.remove();
-                    });
                     showToast(message, 'success');
                 }
                 // Focus goes back to the element that had it (a switch, an action confirmed in a dialog), else to the save button.
