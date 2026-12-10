@@ -160,9 +160,9 @@ public class ExternalOfferResolver {
         }
 
         /**
-         * The store's name for the entry's PIM category, the rule a warehouse item of the same goods is named by
-         * ({@code WarehouseItemFactory}), so "Assign from warehouse" finds it; else the catalog category the product is
-         * in, as the store's pricelist names an entry without a PIM category; else the PIM's own name.
+         * Named exactly as a warehouse item of the same goods is ({@code WarehouseItemFactory}), so "Assign from
+         * warehouse" finds it: the store's name for the entry's PIM category, else the PIM's own name. Only an entry
+         * without a PIM category takes the name of the catalog category its product is in, as the store's pricelist does.
          */
         private String ownOfferCategory(PimEntry entry, Optional<Product> product) {
             if (StringUtils.isNotBlank(entry.categoryId())) {
@@ -171,11 +171,10 @@ public class ExternalOfferResolver {
                     return storeName;
                 }
             }
-            String catalogName = product.map(p -> categoryNamesById().get(p.getCategoryId())).orElse(null);
-            if (StringUtils.isNotBlank(catalogName)) {
-                return catalogName;
+            if (StringUtils.isNotBlank(entry.category())) {
+                return entry.category();
             }
-            return StringUtils.trimToNull(entry.category());
+            return product.map(p -> categoryNamesById().get(p.getCategoryId())).filter(StringUtils::isNotBlank).orElse(null);
         }
 
         // a store product may still be pinned to the clone's source, so every alias of the id is looked up

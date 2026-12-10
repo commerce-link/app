@@ -536,7 +536,7 @@ class ExternalOfferResolverTest {
         Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
 
         // then
-        assertThat(result).contains(new ResolvedOffer("pim-1", "5901234567890", "DMW-2001", "Krzesła", Source.OWN_OFFER));
+        assertThat(result).contains(new ResolvedOffer("pim-1", "5901234567890", "DMW-2001", "cat-a", Source.OWN_OFFER));
     }
 
     @Test
@@ -569,7 +569,7 @@ class ExternalOfferResolverTest {
         Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "src");
 
         // then
-        assertThat(result).contains(new ResolvedOffer("clone", "5901234567890", "DMW-2001", "Krzesła", Source.OWN_OFFER));
+        assertThat(result).contains(new ResolvedOffer("clone", "5901234567890", "DMW-2001", "cat-a", Source.OWN_OFFER));
     }
 
     @Test
@@ -638,7 +638,7 @@ class ExternalOfferResolverTest {
     }
 
     @Test
-    void ownOfferWithoutAStoreMappingTakesTheCategoryItsProductSitsIn() {
+    void ownOfferWithoutAStoreMappingKeepsThePimCategoryNameAsTheWarehouseDoes() {
         // given
         storeSees("pim-1", entryInPimCategory("pim-1", "5900000000011", "Urządzenia SSD", "1563"));
         when(aliases.aliasesOf(STORE, "pim-1")).thenReturn(Set.of("pim-1"));
@@ -649,7 +649,7 @@ class ExternalOfferResolverTest {
         Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
 
         // then
-        assertThat(result).map(ResolvedOffer::category).contains("Dyski");
+        assertThat(result).map(ResolvedOffer::category).contains("Urządzenia SSD");
     }
 
     @Test
