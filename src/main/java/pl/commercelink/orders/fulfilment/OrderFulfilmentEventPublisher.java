@@ -21,7 +21,7 @@ public class OrderFulfilmentEventPublisher {
     private SqsTemplate sqsTemplate;
 
     @Autowired
-    private AutomatedOrderFulfilment automatedOrderFulfilment;
+    private AutomatedSupplierFulfilment automatedFulfilment;
 
     @Autowired
     private OrderItemsRepository orderItemsRepository;
@@ -29,7 +29,7 @@ public class OrderFulfilmentEventPublisher {
     public void publish(String storeId, String orderId) {
         if (!env.equals("prod")) {
             List<OrderItem> orderItems = orderItemsRepository.findByOrderId(orderId);
-            automatedOrderFulfilment.run(storeId, orderItems);
+            automatedFulfilment.run(storeId, orderItems);
             return;
         }
 

@@ -62,6 +62,12 @@ public class FulfilmentConfiguration {
     @Setter
     @DynamoDBAttribute(attributeName = "orderEditAfterAdvanceDocuments")
     private boolean orderEditAfterAdvanceDocuments = false;
+    // gross PLN per unit, for an order item no catalog product gives a minimal profit; null: such an item is never
+    // allocated to a supplier automatically
+    @Getter
+    @Setter
+    @DynamoDBAttribute(attributeName = "automatedAllocationFallbackMinProfit")
+    private Integer automatedAllocationFallbackMinProfit;
 
     public FulfilmentConfiguration() {
     }
@@ -208,6 +214,7 @@ public class FulfilmentConfiguration {
         copy.setOrderEditAfterWarehouseDocuments(orderEditAfterWarehouseDocuments);
         copy.setOrderEditAfterSaleDocuments(orderEditAfterSaleDocuments);
         copy.setOrderEditAfterAdvanceDocuments(orderEditAfterAdvanceDocuments);
+        copy.setAutomatedAllocationFallbackMinProfit(automatedAllocationFallbackMinProfit);
         copy.setSupplierConnections(new ArrayList<>(connections));
         return copy;
     }

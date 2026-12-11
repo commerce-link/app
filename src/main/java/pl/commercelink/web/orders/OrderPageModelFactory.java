@@ -28,6 +28,7 @@ import pl.commercelink.orders.PositionGroup;
 import pl.commercelink.orders.Shipment;
 import pl.commercelink.orders.ShipmentCarrierOptions;
 import pl.commercelink.orders.ShipmentTrackingStatus;
+import pl.commercelink.orders.event.AutomatedSupplierAllocationDetails;
 import pl.commercelink.orders.event.EventType;
 import pl.commercelink.orders.event.OrderEvent;
 import pl.commercelink.orders.event.OrderEventsRepository;
@@ -886,15 +887,19 @@ public class OrderPageModelFactory {
         String name = event.getName();
         if (event.getType() == EventType.email && name != null
                 && Arrays.stream(EmailNotificationType.values()).anyMatch(type -> type.name().equals(name))) {
-            return new OrderPageModel.EventRow(at, "order.event.type.email", "email.notification.type." + name, null);
+            return new OrderPageModel.EventRow(at, "order.event.type.email", "email.notification.type." + name, null, List.of());
         }
         if (event.getType() == EventType.action && OrderEvent.DELIVERY_REQUEST_REJECTED.equals(name)) {
-            return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, event.getDetails());
+            return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, event.getDetails(), List.of());
+        }
+        if (event.getType() == EventType.action && OrderEvent.AUTOMATED_SUPPLIER_ALLOCATION.equals(name)) {
+            return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, null,
+                    AutomatedSupplierAllocationDetails.decode(event.getDetails()));
         }
         if (event.getType() == EventType.action && KNOWN_ACTIONS.contains(name)) {
-            return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, null);
+            return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, null, List.of());
         }
-        return new OrderPageModel.EventRow(at, "order.event.type.other", null, name);
+        return new OrderPageModel.EventRow(at, "order.event.type.other", null, name, List.of());
     }
 
     /** Why items cannot be added (null when they can): the page greys the button with it, the controller refuses with it. */

@@ -13,6 +13,9 @@ public class OrderEvent {
     /** The platform administrator rejected a delivery request that carried items of this order; details = "{supplier}[ · {reason}]". */
     public static final String DELIVERY_REQUEST_REJECTED = "DELIVERY_REQUEST_REJECTED";
 
+    /** Items of this order were allocated to a supplier without an operator; details = {@link AutomatedSupplierAllocationDetails}. */
+    public static final String AUTOMATED_SUPPLIER_ALLOCATION = "AUTOMATED_SUPPLIER_ALLOCATION";
+
     @DynamoDBHashKey(attributeName = "orderId")
     private String orderId;
     @DynamoDBRangeKey(attributeName = "eventId")

@@ -38,6 +38,7 @@ public class SupplierSettingsForm extends IntegrationSettingsForm {
     // False unless posted, like any checkbox; a new supplier's form starts from newSupplier() with them ticked.
     private boolean includeInPricing;
     private boolean includeInFulfilment;
+    private boolean automatedOrderAllocation;
     private boolean enabled;
     private String externalSupplierId;
     private String billingShortcut;
@@ -66,6 +67,7 @@ public class SupplierSettingsForm extends IntegrationSettingsForm {
         form.feedSchedule = connection.getFeedSchedule();
         form.includeInPricing = connection.isIncludeInPricing();
         form.includeInFulfilment = connection.isIncludeInFulfilment();
+        form.automatedOrderAllocation = connection.isAutomatedOrderAllocation();
         form.enabled = !csv || connection.isEnabled();
         form.externalSupplierId = connection.getExternalSupplierId();
         form.billingShortcut = connection.getBillingShortcut();
@@ -125,6 +127,7 @@ public class SupplierSettingsForm extends IntegrationSettingsForm {
         SupplierSelectionForm selection = new SupplierSelectionForm(getProviderName(),
                 global() ? ConnectionMode.GLOBAL : ConnectionMode.OWN, includeInPricing, includeInFulfilment, feedSchedule);
         selection.setIdentity(identity);
+        selection.setAutomatedOrderAllocation(automatedOrderAllocation);
         selection.setLabel(label);
         selection.setExternalSupplierId(externalSupplierId);
         selection.setBillingShortcut(billingShortcut);

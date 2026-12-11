@@ -32,4 +32,26 @@ class SupplierScopeTest {
         // given / when / then
         assertTrue(new StoreSupplierConnection("Acme", ConnectionMode.GLOBAL).isEnabled());
     }
+
+    @Test
+    void automatedAllocationGoesByItsOwnFlagWhateverTheFulfilmentOne() {
+        // given
+        StoreSupplierConnection connection = new StoreSupplierConnection("Acme", ConnectionMode.OWN, false, false);
+        connection.setAutomatedOrderAllocation(true);
+
+        // when / then
+        assertTrue(SupplierScope.AUTOMATED_ALLOCATION.includes(connection));
+        assertFalse(SupplierScope.FULFILMENT.includes(connection));
+    }
+
+    @Test
+    void automatedAllocationLeavesOutADisabledConnection() {
+        // given
+        StoreSupplierConnection connection = new StoreSupplierConnection("Acme", ConnectionMode.OWN);
+        connection.setAutomatedOrderAllocation(true);
+        connection.setEnabled(false);
+
+        // when / then
+        assertFalse(SupplierScope.AUTOMATED_ALLOCATION.includes(connection));
+    }
 }

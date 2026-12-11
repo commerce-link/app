@@ -25,6 +25,8 @@ public class CategoryDefinition implements DeletionProtection {
     private boolean requiredDuringOrder;
     @DynamoDBAttribute(attributeName = "includedInDeliverySuggestions")
     private boolean includedInDeliverySuggestions;
+    @DynamoDBAttribute(attributeName = "excludedFromAutomatedSupplierAllocation")
+    private boolean excludedFromAutomatedSupplierAllocation;
     @DynamoDBAttribute(attributeName = "sequenceNumber")
     private int sequenceNumber;
     @DynamoDBAttribute(attributeName = "groupingOrder")
@@ -170,6 +172,14 @@ public class CategoryDefinition implements DeletionProtection {
 
     public void setRequiredDuringOrder(boolean requiredDuringOrder) {
         this.requiredDuringOrder = requiredDuringOrder;
+    }
+
+    public boolean isExcludedFromAutomatedSupplierAllocation() {
+        return excludedFromAutomatedSupplierAllocation;
+    }
+
+    public void setExcludedFromAutomatedSupplierAllocation(boolean excludedFromAutomatedSupplierAllocation) {
+        this.excludedFromAutomatedSupplierAllocation = excludedFromAutomatedSupplierAllocation;
     }
 
     public boolean isIncludedInDeliverySuggestions() {

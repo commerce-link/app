@@ -66,11 +66,12 @@ public class ManualOrderFulfilment extends OrderFulfilment {
 
         FulfilmentForm form = new FulfilmentForm("orders", redirectUrl, selectedOrders, entries);
         form.setUnmatched(unmatched(orderItems, entries, onlyWithProfit || onlyMultiOrder || onlyLocalSuppliers));
-        List<FulfilmentPath> paths = resolvePaths(pathSelector, entries);
-        if (paths != null) {
-            List<FulfilmentVariant> variants = FulfilmentVariant.listFrom(paths);
-            variants.stream().filter(FulfilmentVariant::isCheapest).findFirst().ifPresent(v -> v.applyTo(entries));
-            form.setVariants(variants);
+        FulfilmentSuggestion suggestion = new FulfilmentSuggestion(supplierRegistry);
+        if ("suggest".equals(pathSelector)) {
+            form.setVariants(suggestion.heuristic(entries));
+        }
+        if ("suggest-exact".equals(pathSelector)) {
+            form.setVariants(suggestion.exact(entries));
         }
         return form;
     }
@@ -93,16 +94,6 @@ public class ManualOrderFulfilment extends OrderFulfilment {
                 .map(orderId -> ordersRepository.findById(storeId, orderId))
                 .filter(Objects::nonNull)
                 .toList();
-    }
-
-    private List<FulfilmentPath> resolvePaths(String pathSelector, List<FulfilmentGroup> entries) {
-        if ("suggest".equals(pathSelector)) {
-            return new FulfilmentPathFinder(supplierRegistry).resolve(entries);
-        }
-        if ("suggest-exact".equals(pathSelector)) {
-            return new SupplierSubsetPathFinder(supplierRegistry).resolve(entries);
-        }
-        return null;
     }
 
     public FulfilmentCommit commit(String storeId, FulfilmentForm form) {

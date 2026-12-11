@@ -105,6 +105,7 @@ public class StoreSupplierConnectionService {
 
         StoreSupplierConnection edited = new StoreSupplierConnection(identity, mode,
                 selection.isIncludeInPricing(), selection.isIncludeInFulfilment());
+        edited.setAutomatedOrderAllocation(selection.isAutomatedOrderAllocation());
         // GLOBAL suppliers never route marketplace orders (see StoreSupplierConnection
         // .routingExternalSupplierId), so switching a connection to GLOBAL drops its id too.
         edited.setExternalSupplierId(mode == ConnectionMode.GLOBAL

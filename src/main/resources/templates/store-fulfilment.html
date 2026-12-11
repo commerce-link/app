@@ -61,6 +61,7 @@
                                 </p>
                             </fieldset>
                             <div th:replace="~{fragments/settings-form :: check('automatedFulfilment', 'store.enable.automated.fulfilment', *{automatedFulfilment}, 'store.fulfilment.automated.description', null, null)}"></div>
+                            <div th:insert="~{fragments/settings-form :: textFieldWith('automatedAllocationFallbackMinProfit', 'store.fulfilment.fallbackMinProfit', *{automatedAllocationFallbackMinProfit}, 'text', 'off', false, ${errors['automatedAllocationFallbackMinProfit']}, #{store.fulfilment.fallbackMinProfit.help}, 'numeric', null, false)}"></div>
                         </fieldset>
 
                         <fieldset class="cl-fieldset" id="client-order-page">

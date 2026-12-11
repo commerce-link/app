@@ -16,7 +16,7 @@ import pl.commercelink.products.ProductDataFixture;
 import pl.commercelink.taxonomy.Categories;
 import pl.commercelink.taxonomy.Taxonomy;
 import pl.commercelink.invoicing.api.Price;
-import pl.commercelink.orders.fulfilment.AutomatedOrderFulfilment;
+import pl.commercelink.orders.fulfilment.AutomatedSupplierFulfilment;
 import pl.commercelink.orders.fulfilment.ManualWarehouseItemFulfilment;
 import pl.commercelink.orders.fulfilment.OrderFulfilmentEventPublisher;
 import pl.commercelink.orders.notifications.OrderNotificationsEventPublisher;
@@ -67,7 +67,7 @@ class OrdersManagerTest {
     @Mock
     private OrderFulfilmentEventPublisher orderFulfilmentEventPublisher;
     @Mock
-    private AutomatedOrderFulfilment automatedOrderFulfilment;
+    private AutomatedSupplierFulfilment automatedFulfilment;
     @Mock
     private OrderLifecycleEventPublisher orderLifecycleEventPublisher;
     @Mock
@@ -202,8 +202,8 @@ class OrdersManagerTest {
         ordersManager.addOrderItems(store, order, List.of(OrderItemDraft.of(matchedInventory, "5901234123457", 1)));
 
         // then
-        InOrder inOrder = inOrder(automatedOrderFulfilment, pimEntryRequester);
-        inOrder.verify(automatedOrderFulfilment).run(eq(STORE_ID), any());
+        InOrder inOrder = inOrder(automatedFulfilment, pimEntryRequester);
+        inOrder.verify(automatedFulfilment).run(eq(STORE_ID), any());
         inOrder.verify(pimEntryRequester).requestMissingEntriesByEan(eq(STORE_ID), any());
     }
 
@@ -217,7 +217,7 @@ class OrdersManagerTest {
         // when / then
         assertThatCode(() -> ordersManager.addOrderItems(store, order,
                 List.of(OrderItemDraft.of(matchedInventory, "5901234123457", 1)))).doesNotThrowAnyException();
-        verify(automatedOrderFulfilment).run(eq(STORE_ID), any());
+        verify(automatedFulfilment).run(eq(STORE_ID), any());
     }
 
     @Test
@@ -1274,7 +1274,7 @@ class OrdersManagerTest {
         assertThat(orderItem.getSku()).isEqualTo("5901234123457");
         verify(orderItemsRepository).save(orderItem);
         verify(manualWarehouseItemFulfilment).run(STORE_ID, orderItem, warehouseItem);
-        verify(automatedOrderFulfilment, never()).run(any(), any());
+        verify(automatedFulfilment, never()).run(any(), any());
     }
 
     @Test
@@ -1641,7 +1641,7 @@ class OrdersManagerTest {
 
         verify(ordersRepository, times(1)).save(order);
         assertThat(order.getTotalPrice()).isEqualTo(330.0);
-        verify(automatedOrderFulfilment, times(1)).run(eq(STORE_ID), argThat(items -> items.size() == 3));
+        verify(automatedFulfilment, times(1)).run(eq(STORE_ID), argThat(items -> items.size() == 3));
     }
 
     @Test
@@ -1694,7 +1694,7 @@ class OrdersManagerTest {
         // then
         verify(orderItemsRepository, never()).save(any());
         verify(ordersRepository, never()).save(any());
-        verify(automatedOrderFulfilment, never()).run(any(), any());
+        verify(automatedFulfilment, never()).run(any(), any());
     }
 
     private OrderItem productAt(int position, String category) {

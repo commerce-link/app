@@ -13,6 +13,7 @@ import pl.commercelink.web.dtos.SplitGroupPreviewDto;
 
 import java.util.Arrays;
 import java.util.List;
+import pl.commercelink.orders.event.AutomatedSupplierAllocationDetails;
 import java.util.Map;
 
 /**
@@ -273,7 +274,11 @@ public record OrderPageModel(String orderId, String shortId, String backHref, bo
         }
     }
 
-    /** titleKey, with argKey (a message key) or arg (plain text) as its only argument when present. */
-    public record EventRow(String at, String titleKey, String argKey, String arg) {
+    /**
+     * titleKey, with argKey (a message key) or arg (plain text) as its only argument when present; allocations: the
+     * items of an automated supplier allocation, listed after the title.
+     */
+    public record EventRow(String at, String titleKey, String argKey, String arg,
+                           List<AutomatedSupplierAllocationDetails.Line> allocations) {
     }
 }

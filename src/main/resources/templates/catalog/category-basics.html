@@ -96,6 +96,7 @@
                             <div class="cl-span-6">
                                 <div th:replace="~{fragments/settings-form :: check('requiredDuringOrder', 'catalog.category.required', *{requiredDuringOrder}, 'catalog.category.required.desc', null, null)}"></div>
                                 <div th:replace="~{fragments/settings-form :: check('includedInDeliverySuggestions', 'catalog.category.restock', *{includedInDeliverySuggestions}, 'catalog.category.restock.desc', null, null)}"></div>
+                                <div th:replace="~{fragments/settings-form :: check('excludedFromAutomatedSupplierAllocation', 'catalog.category.noAutomatedAllocation', *{excludedFromAutomatedSupplierAllocation}, 'catalog.category.noAutomatedAllocation.desc', null, null)}"></div>
                                 <div th:replace="~{fragments/settings-form :: check('deletionProtection', 'catalog.category.protect', *{deletionProtection}, 'catalog.category.protect.desc', null, null)}"></div>
                             </div>
                         </div>
