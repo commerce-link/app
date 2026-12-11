@@ -67,10 +67,7 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
             return;
         }
         AllocationCatalogRules.ForStore rules = catalogRules.forStore(store);
-        List<OrderItem> awaitingSupplier = orderItems.stream()
-                .filter(AutomatedSupplierFulfilment::awaitsSupplier)
-                .filter(item -> !rules.excludes(item))
-                .toList();
+        List<OrderItem> awaitingSupplier = itemsToAllocate(rules, orderItems);
         if (awaitingSupplier.isEmpty()) {
             return;
         }
@@ -85,15 +82,26 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
                 .filter(FulfilmentGroup::isAccepted)
                 .flatMap(group -> group.getFulfilmentItems().stream())
                 .toList();
-        List<OrderItem> accepted = awaitingSupplier.stream()
-                .map(item -> accept(item, chosen))
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .collect(Collectors.toList());
+        List<OrderItem> accepted = acceptedOf(awaitingSupplier, chosen);
         if (accepted.isEmpty()) {
             return;
         }
         recorder.record(store, commit(store.getStoreId(), accepted), chosen);
+    }
+
+    /** Which items are offered to suppliers: those still waiting for one, outside the categories kept out. */
+    List<OrderItem> itemsToAllocate(AllocationCatalogRules.ForStore rules, List<OrderItem> orderItems) {
+        return orderItems.stream()
+                .filter(AutomatedSupplierFulfilment::awaitsSupplier)
+                .filter(item -> !rules.excludes(item))
+                .toList();
+    }
+
+    private List<OrderItem> acceptedOf(List<OrderItem> items, List<FulfilmentItem> chosen) {
+        return items.stream()
+                .map(item -> accept(item, chosen))
+                .flatMap(Optional::stream)
+                .collect(Collectors.toList());
     }
 
     /** Whose offers are read: the connections the store lets the automat order from. */

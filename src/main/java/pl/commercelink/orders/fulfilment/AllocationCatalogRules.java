@@ -56,11 +56,24 @@ class AllocationCatalogRules {
 
         private final Store store;
         private final Map<String, CodeRules> rulesByCode = new HashMap<>();
-        private Map<String, CategoryDefinition> managedCategories;
-        private Set<String> excludedPimCategoryIds;
+        // the rows of an automatic category only wait for its return to manual and price nothing
+        private final Map<String, CategoryDefinition> managedCategories = new HashMap<>();
+        // a flagged category of either type leaves out the goods of the PIM categories mapped to it: an automatic
+        // one has no products of its own to go by
+        private final Set<String> excludedPimCategoryIds = new HashSet<>();
 
         private ForStore(Store store) {
             this.store = store;
+            for (ProductCatalog catalog : productCatalogRepository.findAll(store.getStoreId())) {
+                for (CategoryDefinition category : catalog.getCategories()) {
+                    if (category.hasType(CategoryDefinitionType.Managed)) {
+                        managedCategories.put(category.getCategoryId(), category);
+                    }
+                    if (category.isExcludedFromAutomatedSupplierAllocation() && category.getPimCategoryIds() != null) {
+                        excludedPimCategoryIds.addAll(category.getPimCategoryIds());
+                    }
+                }
+            }
         }
 
         boolean excludes(OrderItem item) {
@@ -91,36 +104,47 @@ class AllocationCatalogRules {
         }
 
         private CodeRules readRulesOf(String code) {
-            String ean = OfferEans.unify(code);
-            Optional<PimEntry> entry = StringUtils.isBlank(ean)
-                    ? Optional.empty()
-                    : pimCatalog.withStoreData(store.getStoreId()).findByGtin(ean);
+            Optional<PimEntry> entry = entryOf(code);
             if (entry.isEmpty()) {
                 return CodeRules.NONE;
             }
-            // PimIdIndex spans every store; a product pinned to the store's clone and one still on its source are
-            // the same product
-            List<Product> indexedProducts = storePimAliases.aliasesOf(store.getStoreId(), entry.get().pimId()).stream()
-                    .flatMap(pimId -> productRepository.findAllByPimId(pimId).stream())
-                    .filter(product -> managedCategories().containsKey(product.getCategoryId()))
-                    .toList();
-            boolean excluded = excludedPimCategoryIds().contains(entry.get().categoryId())
-                    || indexedProducts.stream()
-                    .map(product -> managedCategories().get(product.getCategoryId()))
-                    .anyMatch(CategoryDefinition::isExcludedFromAutomatedSupplierAllocation);
-            if (excluded) {
+            List<Product> products = catalogProductsOf(entry.get());
+            if (isExcluded(entry.get(), products)) {
                 return CodeRules.EXCLUDED;
             }
             OptionalInt lowest = OptionalInt.empty();
-            for (Product indexed : indexedProducts) {
-                lowest = lowerOf(lowest, minProfitOfProduct(indexed));
+            for (Product product : products) {
+                lowest = lowerOf(lowest, minProfitOfProduct(product));
             }
             return new CodeRules(false, lowest);
         }
 
+        private Optional<PimEntry> entryOf(String code) {
+            String ean = OfferEans.unify(code);
+            return StringUtils.isBlank(ean)
+                    ? Optional.empty()
+                    : pimCatalog.withStoreData(store.getStoreId()).findByGtin(ean);
+        }
+
+        // PimIdIndex spans every store; a product pinned to the store's clone and one still on its source are the
+        // same product
+        private List<Product> catalogProductsOf(PimEntry entry) {
+            return storePimAliases.aliasesOf(store.getStoreId(), entry.pimId()).stream()
+                    .flatMap(pimId -> productRepository.findAllByPimId(pimId).stream())
+                    .filter(product -> managedCategories.containsKey(product.getCategoryId()))
+                    .toList();
+        }
+
+        private boolean isExcluded(PimEntry entry, List<Product> products) {
+            return excludedPimCategoryIds.contains(entry.categoryId())
+                    || products.stream()
+                    .map(product -> managedCategories.get(product.getCategoryId()))
+                    .anyMatch(CategoryDefinition::isExcludedFromAutomatedSupplierAllocation);
+        }
+
         // the index carries keys only, so the product is read in full to learn its pricing group
         private OptionalInt minProfitOfProduct(Product indexed) {
-            CategoryDefinition category = managedCategories().get(indexed.getCategoryId());
+            CategoryDefinition category = managedCategories.get(indexed.getCategoryId());
             if (category.getPriceDefinitions() == null) {
                 return OptionalInt.empty();
             }
@@ -133,37 +157,6 @@ class AllocationCatalogRules {
                     .filter(definition -> definition.hasPricingGroup(product.getPricingGroup()))
                     .mapToInt(PriceDefinition::getMinProfit)
                     .findFirst();
-        }
-
-        // the rows of an automatic category only wait for its return to manual and price nothing
-        private Map<String, CategoryDefinition> managedCategories() {
-            readCatalogs();
-            return managedCategories;
-        }
-
-        // a flagged category of either type leaves out the goods of the PIM categories mapped to it: an automatic
-        // one has no products of its own to go by
-        private Set<String> excludedPimCategoryIds() {
-            readCatalogs();
-            return excludedPimCategoryIds;
-        }
-
-        private void readCatalogs() {
-            if (managedCategories != null) {
-                return;
-            }
-            managedCategories = new HashMap<>();
-            excludedPimCategoryIds = new HashSet<>();
-            for (ProductCatalog catalog : productCatalogRepository.findAll(store.getStoreId())) {
-                for (CategoryDefinition category : catalog.getCategories()) {
-                    if (category.hasType(CategoryDefinitionType.Managed)) {
-                        managedCategories.put(category.getCategoryId(), category);
-                    }
-                    if (category.isExcludedFromAutomatedSupplierAllocation() && category.getPimCategoryIds() != null) {
-                        excludedPimCategoryIds.addAll(category.getPimCategoryIds());
-                    }
-                }
-            }
         }
     }
 
