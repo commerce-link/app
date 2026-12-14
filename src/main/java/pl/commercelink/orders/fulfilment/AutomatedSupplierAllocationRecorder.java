@@ -15,7 +15,6 @@ import pl.commercelink.stores.Store;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -52,13 +51,8 @@ class AutomatedSupplierAllocationRecorder {
     private static List<Line> linesOf(List<OrderItem> items, List<FulfilmentItem> chosen, SupplierLabelMap labels) {
         return items.stream()
                 .flatMap(item -> chosen.stream().filter(candidate -> candidate.isFor(item)).limit(1)
-                        .map(candidate -> new Line(item.getName(), String.valueOf(item.getQty()),
-                                labels.of(item.getDeliveryId()), money(candidate.getSource().getPriceGross()),
-                                money(AutomatedSupplierFulfilment.profitOf(candidate)))))
+                        .map(candidate -> Line.of(item.getName(), item.getQty(), labels.of(item.getDeliveryId()),
+                                candidate.getSource().getPriceGross(), AutomatedSupplierFulfilment.profitOf(candidate))))
                 .toList();
-    }
-
-    private static String money(double amount) {
-        return String.format(Locale.ROOT, "%.2f", amount);
     }
 }

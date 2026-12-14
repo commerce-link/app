@@ -66,8 +66,13 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
         if (store == null || !store.allocatesOrdersToSuppliersAutomatically()) {
             return;
         }
+        // the catalog is read only for an order the warehouse did not cover
+        List<OrderItem> leftForSuppliers = orderItems.stream().filter(AutomatedSupplierFulfilment::awaitsSupplier).toList();
+        if (leftForSuppliers.isEmpty()) {
+            return;
+        }
         AllocationCatalogRules.ForStore rules = catalogRules.forStore(store);
-        List<OrderItem> awaitingSupplier = itemsToAllocate(rules, orderItems);
+        List<OrderItem> awaitingSupplier = itemsToAllocate(rules, leftForSuppliers);
         if (awaitingSupplier.isEmpty()) {
             return;
         }
@@ -89,11 +94,10 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
         recorder.record(store, commit(store.getStoreId(), accepted), chosen);
     }
 
-    /** Which items are offered to suppliers: those still waiting for one, outside the categories kept out. */
-    List<OrderItem> itemsToAllocate(AllocationCatalogRules.ForStore rules, List<OrderItem> orderItems) {
-        return orderItems.stream()
-                .filter(AutomatedSupplierFulfilment::awaitsSupplier)
-                .filter(item -> !rules.excludes(item))
+    /** Which of the items waiting for a supplier are offered to suppliers: those the catalog gives a minimal profit. */
+    List<OrderItem> itemsToAllocate(AllocationCatalogRules.ForStore rules, List<OrderItem> awaitingSupplier) {
+        return awaitingSupplier.stream()
+                .filter(item -> rules.minProfitOf(item).isPresent())
                 .toList();
     }
 

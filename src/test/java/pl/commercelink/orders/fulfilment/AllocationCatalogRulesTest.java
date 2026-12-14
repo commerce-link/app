@@ -129,7 +129,6 @@ class AllocationCatalogRulesTest {
     @Test
     void productOfAnotherStoresCategoryIsIgnored() {
         // given
-        store.getFulfilmentConfiguration().setAutomatedAllocationFallbackMinProfit(15);
         category("cat-1", CategoryDefinitionType.Managed, definition("Default", 40));
         product(EAN, "pim-1", "cat-of-another-store", "p-1", "Default");
 
@@ -137,7 +136,7 @@ class AllocationCatalogRulesTest {
         OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
 
         // then
-        assertThat(minProfit).hasValue(15);
+        assertThat(minProfit).isEmpty();
     }
 
     @Test
@@ -154,19 +153,7 @@ class AllocationCatalogRulesTest {
     }
 
     @Test
-    void itemWithoutACatalogProductTakesTheStoresFallback() {
-        // given
-        store.getFulfilmentConfiguration().setAutomatedAllocationFallbackMinProfit(0);
-
-        // when
-        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
-
-        // then
-        assertThat(minProfit).hasValue(0);
-    }
-
-    @Test
-    void itemWithoutACatalogProductHasNoThresholdWhenTheFallbackIsNotSet() {
+    void itemWithoutACatalogProductHasNoThreshold() {
         // when
         OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
 
@@ -175,75 +162,100 @@ class AllocationCatalogRulesTest {
     }
 
     @Test
-    void productOfAManualCategoryKeptOutOfTheAutomatExcludesTheItem() {
+    void productWhosePricingGroupTheCategoryDoesNotHoldGivesNoThreshold() {
         // given
-        category("cat-1", CategoryDefinitionType.Managed).setExcludedFromAutomatedSupplierAllocation(true);
-        product(EAN, "pim-1", "cat-1", "product-1", "A");
+        category("cat-1", CategoryDefinitionType.Managed, definition("Default", 20));
+        product(EAN, "pim-1", "cat-1", "p-1", "Premium");
 
-        // when / then
-        assertThat(rules.forStore(store).excludes(item(EAN))).isTrue();
+        // when
+        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
+
+        // then
+        assertThat(minProfit).isEmpty();
     }
 
     @Test
-    void oneCategoryKeptOutIsEnoughWhenTheProductSitsInSeveral() {
+    void productWithoutAPricingGroupGivesNoThreshold() {
         // given
-        category("cat-1", CategoryDefinitionType.Managed);
-        category("cat-2", CategoryDefinitionType.Managed).setExcludedFromAutomatedSupplierAllocation(true);
+        category("cat-1", CategoryDefinitionType.Managed, definition("Default", 20));
+        product(EAN, "pim-1", "cat-1", "p-1", null);
+
+        // when
+        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
+
+        // then
+        assertThat(minProfit).isEmpty();
+    }
+
+    @Test
+    void pricingGroupNamedTwiceInTheCategoryGivesNoThreshold() {
+        // given
+        category("cat-1", CategoryDefinitionType.Managed, definition("Premium", 20), definition("premium", 20));
+        product(EAN, "pim-1", "cat-1", "p-1", "Premium");
+
+        // when
+        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
+
+        // then
+        assertThat(minProfit).isEmpty();
+    }
+
+    @Test
+    void thresholdThatWasFoundCountsWhenAnotherProductOfTheItemHasNoPricingGroup() {
+        // given
+        category("cat-1", CategoryDefinitionType.Managed, definition("Default", 50));
+        category("cat-2", CategoryDefinitionType.Managed, definition("Default", 30));
         when(pimView.findByGtin(EAN)).thenReturn(Optional.of(entry("pim-1")));
         when(storePimAliases.aliasesOf(STORE_ID, "pim-1")).thenReturn(Set.of("pim-1"));
-        Product first = stored("pim-1", "cat-1", "product-1", "A");
-        Product second = stored("pim-1", "cat-2", "product-2", "A");
-        when(productRepository.findAllByPimId("pim-1")).thenReturn(List.of(first, second));
+        Product priced = stored("pim-1", "cat-1", "p-1", "Default");
+        Product withoutGroup = stored("pim-1", "cat-2", "p-2", "Gone");
+        when(productRepository.findAllByPimId("pim-1")).thenReturn(List.of(priced, withoutGroup));
 
-        // when / then
-        assertThat(rules.forStore(store).excludes(item(EAN))).isTrue();
+        // when
+        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
+
+        // then
+        assertThat(minProfit).hasValue(50);
     }
 
     @Test
-    void pimCategoryMappedToACategoryKeptOutExcludesTheItemWithoutACatalogProduct() {
+    void categoryWithoutTheAllocationFlagGivesNoThreshold() {
         // given
-        CategoryDefinition automatic = category("cat-1", CategoryDefinitionType.Dynamic);
-        automatic.setPimCategoryIds(List.of("pim-category-1"));
-        automatic.setExcludedFromAutomatedSupplierAllocation(true);
-        when(pimView.findByGtin(EAN)).thenReturn(Optional.of(entryOfCategory("pim-1", "pim-category-1")));
+        category("cat-1", CategoryDefinitionType.Managed, definition("Default", 20))
+                .setIncludedInAutomatedSupplierAllocation(false);
+        product(EAN, "pim-1", "cat-1", "p-1", "Default");
+
+        // when
+        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
+
+        // then
+        assertThat(minProfit).isEmpty();
+    }
+
+    @Test
+    void onlyTheCategoriesWithTheAllocationFlagCountWhenTheProductSitsInSeveral() {
+        // given: the category without the flag would give the lower threshold
+        category("cat-1", CategoryDefinitionType.Managed, definition("Default", 30));
+        category("cat-2", CategoryDefinitionType.Managed, definition("Default", 5))
+                .setIncludedInAutomatedSupplierAllocation(false);
+        when(pimView.findByGtin(EAN)).thenReturn(Optional.of(entry("pim-1")));
         when(storePimAliases.aliasesOf(STORE_ID, "pim-1")).thenReturn(Set.of("pim-1"));
+        Product allocating = stored("pim-1", "cat-1", "p-1", "Default");
+        Product other = stored("pim-1", "cat-2", "p-2", "Default");
+        when(productRepository.findAllByPimId("pim-1")).thenReturn(List.of(allocating, other));
 
-        // when / then
-        assertThat(rules.forStore(store).excludes(item(EAN))).isTrue();
-    }
+        // when
+        OptionalInt minProfit = rules.forStore(store).minProfitOf(item(EAN));
 
-    @Test
-    void oneCodeOfAJoinedSkuInACategoryKeptOutExcludesTheItem() {
-        // given
-        category("cat-1", CategoryDefinitionType.Managed);
-        category("cat-2", CategoryDefinitionType.Managed).setExcludedFromAutomatedSupplierAllocation(true);
-        product(EAN, "pim-1", "cat-1", "product-1", "A");
-        product(OTHER_EAN, "pim-2", "cat-2", "product-2", "A");
-
-        // when / then
-        assertThat(rules.forStore(store).excludes(item(EAN + ":" + OTHER_EAN))).isTrue();
-    }
-
-    @Test
-    void itemOfCategoriesWithoutTheFlagOrWithoutAPimEntryIsNotExcluded() {
-        // given
-        CategoryDefinition category = category("cat-1", CategoryDefinitionType.Managed);
-        category.setPimCategoryIds(List.of("pim-category-1"));
-        when(pimView.findByGtin(EAN)).thenReturn(Optional.of(entryOfCategory("pim-1", "pim-category-1")));
-        when(storePimAliases.aliasesOf(STORE_ID, "pim-1")).thenReturn(Set.of("pim-1"));
-        Product product = stored("pim-1", "cat-1", "product-1", "A");
-        when(productRepository.findAllByPimId("pim-1")).thenReturn(List.of(product));
-        when(pimView.findByGtin(OTHER_EAN)).thenReturn(Optional.empty());
-
-        // when / then
-        assertThat(rules.forStore(store).excludes(item(EAN))).isFalse();
-        assertThat(rules.forStore(store).excludes(item(OTHER_EAN))).isFalse();
+        // then
+        assertThat(minProfit).hasValue(30);
     }
 
     private CategoryDefinition category(String categoryId, CategoryDefinitionType type, PriceDefinition... definitions) {
         CategoryDefinition category = new CategoryDefinition().withName(categoryId);
         category.setCategoryId(categoryId);
         category.setType(type);
+        category.setIncludedInAutomatedSupplierAllocation(true);
         for (PriceDefinition definition : definitions) {
             category.withPriceDefinition(definition);
         }
@@ -267,10 +279,6 @@ class AllocationCatalogRulesTest {
 
     private static PriceDefinition definition(String pricingGroup, int minProfit) {
         return new PriceDefinition(1.1, minProfit, 0, 0, 0, pricingGroup);
-    }
-
-    private static PimEntry entryOfCategory(String pimId, String pimCategoryId) {
-        return new PimEntry(pimId, List.of(), "Brand", "Name", "Category", "Subcategory", true, null, null, pimCategoryId, null);
     }
 
     private static PimEntry entry(String pimId) {

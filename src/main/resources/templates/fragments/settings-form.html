@@ -34,7 +34,7 @@
     </div>
 </div>
 
-<!--/* Error summary of a form whose message keys may carry arguments (e.g. the rows of a price group that disagree).
+<!--/* Error summary of a form whose message keys may carry arguments.
        Same markup as errorSummary; arguments maps a field id to the arguments of its message, absent when none. */-->
 <div th:fragment="errorSummaryWithArguments(id, errors, arguments)" th:if="${!errors.isEmpty()}" th:id="${id}"
      class="cl-alert is-bad" tabindex="-1" data-cl-error-summary>

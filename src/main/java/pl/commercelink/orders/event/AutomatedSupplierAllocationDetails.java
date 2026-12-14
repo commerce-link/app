@@ -2,8 +2,11 @@ package pl.commercelink.orders.event;
 
 import org.apache.commons.lang3.StringUtils;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -19,14 +22,23 @@ public final class AutomatedSupplierAllocationDetails {
     private AutomatedSupplierAllocationDetails() {
     }
 
-    /** price and profit: gross PLN per unit, already formatted. */
-    public record Line(String item, String qty, String supplier, String price, String profit) {
+    /** price and profit: gross PLN per unit, to the grosz; the page formats them for the viewer. */
+    public record Line(String item, int qty, String supplier, BigDecimal price, BigDecimal profit) {
+
+        public Line {
+            price = price.setScale(2, RoundingMode.HALF_UP);
+            profit = profit.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        public static Line of(String item, int qty, String supplier, double price, double profit) {
+            return new Line(item, qty, supplier, BigDecimal.valueOf(price), BigDecimal.valueOf(profit));
+        }
     }
 
     public static String encode(List<Line> lines) {
         return lines.stream()
-                .map(line -> String.join(FIELD_SEPARATOR, clean(line.item()), clean(line.qty()), clean(line.supplier()),
-                        clean(line.price()), clean(line.profit())))
+                .map(line -> String.join(FIELD_SEPARATOR, clean(line.item()), String.valueOf(line.qty()),
+                        clean(line.supplier()), line.price().toPlainString(), line.profit().toPlainString()))
                 .collect(Collectors.joining(LINE_SEPARATOR));
     }
 
@@ -37,8 +49,18 @@ public final class AutomatedSupplierAllocationDetails {
         return Arrays.stream(details.split(LINE_SEPARATOR))
                 .map(line -> line.split(FIELD_SEPARATOR, -1))
                 .filter(fields -> fields.length == FIELDS)
-                .map(fields -> new Line(fields[0], fields[1], fields[2], fields[3], fields[4]))
+                .map(AutomatedSupplierAllocationDetails::lineOf)
+                .flatMap(Optional::stream)
                 .toList();
+    }
+
+    private static Optional<Line> lineOf(String[] fields) {
+        try {
+            return Optional.of(new Line(fields[0], Integer.parseInt(fields[1]), fields[2],
+                    new BigDecimal(fields[3]), new BigDecimal(fields[4])));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 
     // a name carrying a separator would break the line apart

@@ -138,8 +138,10 @@ class AutomatedSupplierFulfilmentTest {
     }
 
     @Test
-    void offerBelowTheMinProfitIsLeftOut() {
-        // given: 150 net is 184.50 gross, which leaves 15.50 of the 20 required
+    void cheaperWholeBelowTheMinProfitLosesToADearerOneLeavingIt() {
+        // given: Acme's 150 net is 184.50 gross and leaves 15.50 of the 20 required; Beta's 140 net leaves 27.80,
+        // but with its shipping Beta is the dearer whole, so only the profit check keeps the item from Acme
+        when(supplierRegistry.get("Beta")).thenReturn(supplier("Beta", new ShippingCostPolicy.FlatRate(10000, 30)));
         offers(EAN, offer(EAN, "Acme", 150, 5), offer(EAN, "Beta", 140, 5));
         OrderItem item = item(EAN, 1, 200);
 
@@ -148,6 +150,35 @@ class AutomatedSupplierFulfilmentTest {
 
         // then
         assertThat(item.getDeliveryId()).isEqualTo("Beta");
+    }
+
+    @Test
+    void onlyOfferBelowTheMinProfitLeavesTheItemNew() {
+        // given: 184.50 gross leaves 15.50 of the 20 required
+        offers(EAN, offer(EAN, "Acme", 150, 5));
+        OrderItem item = item(EAN, 1, 200);
+
+        // when
+        fulfilment.run(STORE_ID, List.of(item));
+
+        // then
+        assertThat(item.isNew()).isTrue();
+        assertThat(item.getDeliveryId()).isNull();
+        verify(orderItemsRepository, never()).batchSave(any());
+    }
+
+    @Test
+    void catalogIsNotReadWhenNoItemAwaitsASupplier() {
+        // given
+        OrderItem assigned = item(EAN, 1, 200);
+        assigned.setDeliveryId("Beta");
+
+        // when
+        fulfilment.run(STORE_ID, List.of(assigned));
+
+        // then
+        verify(catalogRules, never()).forStore(any());
+        verify(inventory, never()).withEnabledSuppliersOnly(any(), any());
     }
 
     @Test
@@ -213,21 +244,20 @@ class AutomatedSupplierFulfilmentTest {
     }
 
     @Test
-    void itemOfACategoryKeptOutOfTheAutomatStaysNewWhileTheOthersAreAllocated() {
+    void itemTheCatalogGivesNoMinProfitStaysNewWhileTheOthersAreAllocated() {
         // given
-        offers(EAN, offer(EAN, "Acme", 100, 5));
         offers(OTHER_EAN, offer(OTHER_EAN, "Acme", 100, 5));
-        OrderItem excluded = item(EAN, 1, 200);
-        OrderItem allowed = item(OTHER_EAN, 1, 200);
-        when(thresholds.excludes(excluded)).thenReturn(true);
+        OrderItem notIncluded = item(EAN, 1, 200);
+        OrderItem included = item(OTHER_EAN, 1, 200);
+        when(thresholds.minProfitOf(notIncluded)).thenReturn(OptionalInt.empty());
 
         // when
-        fulfilment.run(STORE_ID, List.of(excluded, allowed));
+        fulfilment.run(STORE_ID, List.of(notIncluded, included));
 
         // then
-        assertThat(excluded.isNew()).isTrue();
-        assertThat(excluded.getDeliveryId()).isNull();
-        assertThat(allowed.isInAllocation()).isTrue();
+        assertThat(notIncluded.isNew()).isTrue();
+        assertThat(notIncluded.getDeliveryId()).isNull();
+        assertThat(included.isInAllocation()).isTrue();
     }
 
     @Test

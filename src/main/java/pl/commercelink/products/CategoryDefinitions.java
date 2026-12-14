@@ -42,7 +42,7 @@ public class CategoryDefinitions {
 
     public record Basics(String name, int sequenceNumber, List<String> pimCategoryIds, CategoryDefinitionType type, int maxQty,
                          boolean requiredDuringOrder, boolean includedInDeliverySuggestions, boolean deletionProtection,
-                         List<String> labels, boolean excludedFromAutomatedSupplierAllocation) {
+                         List<String> labels, boolean includedInAutomatedSupplierAllocation) {
     }
 
     /**
@@ -154,7 +154,7 @@ public class CategoryDefinitions {
         category.setMaxQty(basics.maxQty());
         category.setRequiredDuringOrder(basics.requiredDuringOrder());
         category.setIncludedInDeliverySuggestions(basics.includedInDeliverySuggestions());
-        category.setExcludedFromAutomatedSupplierAllocation(basics.excludedFromAutomatedSupplierAllocation());
+        category.setIncludedInAutomatedSupplierAllocation(basics.includedInAutomatedSupplierAllocation());
         category.setDeletionProtection(basics.deletionProtection());
         category.setGroupingOrder(distinctNonBlank(basics.labels()));
     }

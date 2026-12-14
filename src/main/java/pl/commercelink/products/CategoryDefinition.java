@@ -25,8 +25,8 @@ public class CategoryDefinition implements DeletionProtection {
     private boolean requiredDuringOrder;
     @DynamoDBAttribute(attributeName = "includedInDeliverySuggestions")
     private boolean includedInDeliverySuggestions;
-    @DynamoDBAttribute(attributeName = "excludedFromAutomatedSupplierAllocation")
-    private boolean excludedFromAutomatedSupplierAllocation;
+    @DynamoDBAttribute(attributeName = "includedInAutomatedSupplierAllocation")
+    private boolean includedInAutomatedSupplierAllocation;
     @DynamoDBAttribute(attributeName = "sequenceNumber")
     private int sequenceNumber;
     @DynamoDBAttribute(attributeName = "groupingOrder")
@@ -102,8 +102,23 @@ public class CategoryDefinition implements DeletionProtection {
     }
 
     public PriceDefinition findPriceDefinition(String pricingGroup) {
-        return priceDefinitions.stream().filter(p -> p.hasPricingGroup(pricingGroup)).findFirst()
+        return priceDefinitionOf(pricingGroup)
                 .orElseThrow(() -> new RuntimeException("No price definition found for pricing group " + pricingGroup));
+    }
+
+    public Optional<PriceDefinition> priceDefinitionOf(String pricingGroup) {
+        return priceDefinitionsOf(pricingGroup).stream().findFirst();
+    }
+
+    /** Every row named so; more than one only in a category saved before the names had to be unique. */
+    public List<PriceDefinition> priceDefinitionsOf(String pricingGroup) {
+        if (priceDefinitions == null || pricingGroup == null) {
+            return List.of();
+        }
+        return priceDefinitions.stream()
+                .filter(definition -> definition.getPricingGroup() != null)
+                .filter(definition -> definition.hasPricingGroup(pricingGroup))
+                .toList();
     }
 
     @DynamoDBIgnore
@@ -174,12 +189,12 @@ public class CategoryDefinition implements DeletionProtection {
         this.requiredDuringOrder = requiredDuringOrder;
     }
 
-    public boolean isExcludedFromAutomatedSupplierAllocation() {
-        return excludedFromAutomatedSupplierAllocation;
+    public boolean isIncludedInAutomatedSupplierAllocation() {
+        return includedInAutomatedSupplierAllocation;
     }
 
-    public void setExcludedFromAutomatedSupplierAllocation(boolean excludedFromAutomatedSupplierAllocation) {
-        this.excludedFromAutomatedSupplierAllocation = excludedFromAutomatedSupplierAllocation;
+    public void setIncludedInAutomatedSupplierAllocation(boolean includedInAutomatedSupplierAllocation) {
+        this.includedInAutomatedSupplierAllocation = includedInAutomatedSupplierAllocation;
     }
 
     public boolean isIncludedInDeliverySuggestions() {

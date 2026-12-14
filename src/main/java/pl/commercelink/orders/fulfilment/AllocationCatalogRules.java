@@ -1,12 +1,12 @@
 package pl.commercelink.orders.fulfilment;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import pl.commercelink.externaloffers.OfferEans;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.pim.api.PimCatalog;
-import pl.commercelink.pim.api.PimEntry;
 import pl.commercelink.products.CategoryDefinition;
 import pl.commercelink.products.CategoryDefinitionType;
 import pl.commercelink.products.PriceDefinition;
@@ -15,30 +15,24 @@ import pl.commercelink.products.ProductCatalog;
 import pl.commercelink.products.ProductCatalogRepository;
 import pl.commercelink.products.ProductRepository;
 import pl.commercelink.products.information.StorePimAliases;
-import pl.commercelink.stores.FulfilmentConfiguration;
 import pl.commercelink.stores.Store;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
 
 /**
- * What the store's catalog says about allocating an order item to a supplier automatically.
+ * What the store's catalog says about allocating an order item to a supplier automatically: the profit (gross PLN per
+ * unit) an offer has to leave, or none, and then the item is never allocated automatically.
  * <p>
- * Whether it may be at all: not when a category with "do not allocate at suppliers automatically" stands behind one
- * of the item's codes, either through a product of that (manual) category or through the PIM category of the code's
- * PIM entry being mapped to it; one such category is enough, whatever the others say.
- * <p>
- * And the profit (gross PLN per unit) it has to leave: the minimal profit of the pricing group of the store's catalog
- * product behind the item's codes, the lowest one when several products or codes answer. An item no product of a
- * manual category stands behind takes the store's fallback
- * ({@link FulfilmentConfiguration#getAutomatedAllocationFallbackMinProfit()}); without one it has no threshold and is
- * never allocated automatically.
+ * The profit is the minimal profit of the pricing group of the store's catalog product behind the item's codes, read
+ * only from manual categories with "allocate at suppliers automatically" on (off by default); the lowest one when
+ * several such products or codes answer, whatever the other categories of the same goods say. A product whose pricing
+ * group its category does not hold exactly once gives none. There is no store-wide threshold, since no single amount
+ * fits goods of different value.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 class AllocationCatalogRules {
@@ -55,37 +49,27 @@ class AllocationCatalogRules {
     final class ForStore {
 
         private final Store store;
-        private final Map<String, CodeRules> rulesByCode = new HashMap<>();
-        // the rows of an automatic category only wait for its return to manual and price nothing
-        private final Map<String, CategoryDefinition> managedCategories = new HashMap<>();
-        // a flagged category of either type leaves out the goods of the PIM categories mapped to it: an automatic
-        // one has no products of its own to go by
-        private final Set<String> excludedPimCategoryIds = new HashSet<>();
+        private final Map<String, OptionalInt> minProfitByCode = new HashMap<>();
+        // only manual categories count: the rows of an automatic one only wait for its return to manual
+        private final Map<String, CategoryDefinition> allocatingCategories = new HashMap<>();
 
         private ForStore(Store store) {
             this.store = store;
             for (ProductCatalog catalog : productCatalogRepository.findAll(store.getStoreId())) {
                 for (CategoryDefinition category : catalog.getCategories()) {
-                    if (category.hasType(CategoryDefinitionType.Managed)) {
-                        managedCategories.put(category.getCategoryId(), category);
-                    }
-                    if (category.isExcludedFromAutomatedSupplierAllocation() && category.getPimCategoryIds() != null) {
-                        excludedPimCategoryIds.addAll(category.getPimCategoryIds());
+                    if (category.hasType(CategoryDefinitionType.Managed) && category.isIncludedInAutomatedSupplierAllocation()) {
+                        allocatingCategories.put(category.getCategoryId(), category);
                     }
                 }
             }
         }
 
-        boolean excludes(OrderItem item) {
-            return codesOf(item).stream().anyMatch(code -> rulesOf(code).excluded());
-        }
-
         OptionalInt minProfitOf(OrderItem item) {
             OptionalInt lowest = OptionalInt.empty();
             for (String code : codesOf(item)) {
-                lowest = lowerOf(lowest, rulesOf(code).minProfit());
+                lowest = lowerOf(lowest, minProfitByCode.computeIfAbsent(code.trim(), this::readMinProfitOf));
             }
-            return lowest.isPresent() ? lowest : fallbackMinProfit();
+            return lowest;
         }
 
         // a SKU joined with ":" lists codes of the same goods
@@ -93,78 +77,46 @@ class AllocationCatalogRules {
             return item.hasSKU() ? List.of(item.getSku().split(":")) : List.of();
         }
 
-        private OptionalInt fallbackMinProfit() {
-            FulfilmentConfiguration configuration = store.getFulfilmentConfiguration();
-            Integer fallback = configuration == null ? null : configuration.getAutomatedAllocationFallbackMinProfit();
-            return fallback == null ? OptionalInt.empty() : OptionalInt.of(fallback);
-        }
-
-        private CodeRules rulesOf(String code) {
-            return rulesByCode.computeIfAbsent(code.trim(), this::readRulesOf);
-        }
-
-        private CodeRules readRulesOf(String code) {
-            Optional<PimEntry> entry = entryOf(code);
-            if (entry.isEmpty()) {
-                return CodeRules.NONE;
-            }
-            List<Product> products = catalogProductsOf(entry.get());
-            if (isExcluded(entry.get(), products)) {
-                return CodeRules.EXCLUDED;
-            }
+        private OptionalInt readMinProfitOf(String code) {
             OptionalInt lowest = OptionalInt.empty();
-            for (Product product : products) {
+            for (Product product : catalogProductsOf(code)) {
                 lowest = lowerOf(lowest, minProfitOfProduct(product));
             }
-            return new CodeRules(false, lowest);
-        }
-
-        private Optional<PimEntry> entryOf(String code) {
-            String ean = OfferEans.unify(code);
-            return StringUtils.isBlank(ean)
-                    ? Optional.empty()
-                    : pimCatalog.withStoreData(store.getStoreId()).findByGtin(ean);
+            return lowest;
         }
 
         // PimIdIndex spans every store; a product pinned to the store's clone and one still on its source are the
         // same product
-        private List<Product> catalogProductsOf(PimEntry entry) {
-            return storePimAliases.aliasesOf(store.getStoreId(), entry.pimId()).stream()
+        private List<Product> catalogProductsOf(String code) {
+            String ean = OfferEans.unify(code);
+            if (allocatingCategories.isEmpty() || StringUtils.isBlank(ean)) {
+                return List.of();
+            }
+            return pimCatalog.withStoreData(store.getStoreId()).findByGtin(ean).stream()
+                    .flatMap(entry -> storePimAliases.aliasesOf(store.getStoreId(), entry.pimId()).stream())
                     .flatMap(pimId -> productRepository.findAllByPimId(pimId).stream())
-                    .filter(product -> managedCategories.containsKey(product.getCategoryId()))
+                    .filter(product -> allocatingCategories.containsKey(product.getCategoryId()))
                     .toList();
-        }
-
-        private boolean isExcluded(PimEntry entry, List<Product> products) {
-            return excludedPimCategoryIds.contains(entry.categoryId())
-                    || products.stream()
-                    .map(product -> managedCategories.get(product.getCategoryId()))
-                    .anyMatch(CategoryDefinition::isExcludedFromAutomatedSupplierAllocation);
         }
 
         // the index carries keys only, so the product is read in full to learn its pricing group
         private OptionalInt minProfitOfProduct(Product indexed) {
-            CategoryDefinition category = managedCategories.get(indexed.getCategoryId());
-            if (category.getPriceDefinitions() == null) {
-                return OptionalInt.empty();
-            }
             Product product = productRepository.findByProductId(indexed.getCategoryId(), indexed.getProductId());
-            if (product == null || product.getPricingGroup() == null) {
+            if (product == null) {
                 return OptionalInt.empty();
             }
-            return category.getPriceDefinitions().stream()
-                    .filter(definition -> definition.getPricingGroup() != null)
-                    .filter(definition -> definition.hasPricingGroup(product.getPricingGroup()))
-                    .mapToInt(PriceDefinition::getMinProfit)
-                    .findFirst();
+            CategoryDefinition category = allocatingCategories.get(indexed.getCategoryId());
+            List<PriceDefinition> ofGroup = category.priceDefinitionsOf(product.getPricingGroup());
+            if (ofGroup.size() != 1) {
+                // none: nothing says what the product has to earn; several: nothing says which of them does
+                log.warn("Order item not allocated by the minimal profit of product {} in category {} of store {}: "
+                                + "its pricing group '{}' is defined {} times there",
+                        product.getProductId(), category.getCategoryId(), store.getStoreId(),
+                        product.getPricingGroup(), ofGroup.size());
+                return OptionalInt.empty();
+            }
+            return OptionalInt.of(ofGroup.get(0).getMinProfit());
         }
-    }
-
-    /** What the catalog says about one code; a code without a PIM entry is neither excluded nor priced. */
-    private record CodeRules(boolean excluded, OptionalInt minProfit) {
-
-        private static final CodeRules NONE = new CodeRules(false, OptionalInt.empty());
-        private static final CodeRules EXCLUDED = new CodeRules(true, OptionalInt.empty());
     }
 
     private static OptionalInt lowerOf(OptionalInt current, OptionalInt other) {

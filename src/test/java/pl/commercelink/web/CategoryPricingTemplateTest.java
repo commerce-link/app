@@ -133,12 +133,9 @@ class CategoryPricingTemplateTest {
         return EnglishFragmentTemplateEngine.create().process("catalog/category-pricing", Set.of("pricingForm"), context);
     }
 
-    /**
-     * NEW-1: the production "Monitory" pricing, eleven rows of which ten share two names. Every row keeps its values
-     * and its place, and each row of a repeated group says it is one more rule of that group.
-     */
+    /** A category saved while names could repeat keeps every row on the page, with the error at each repeated name. */
     @Test
-    void theProductionMonitoryPricingShowsEveryRuleOfARepeatedGroupAsSuch() {
+    void aCategorySavedWithRepeatedNamesShowsEveryRowAndTheErrorAtTheRepeatedOnes() {
         // given
         CategoryPricingForm form = CategoryPricingForm.from(MonitoryPricingFixture.monitory());
 
@@ -146,31 +143,12 @@ class CategoryPricingTemplateTest {
         String html = rendered(form, form.validate(group -> 0));
 
         // then
-        assertThat(html).doesNotContain("cl-alert is-bad").doesNotContain("??");
-        assertThat(occurrences(html, "same group, another rule")).isEqualTo(10);
+        assertThat(html).doesNotContain("??");
         assertThat(html).contains("name=\"groups[0].name\"").contains("name=\"groups[10].name\"")
                 .doesNotContain("name=\"groups[11].name\"");
-        // the first rule after Default is the first stored one, with its parameters as saved
-        assertThat(html).containsPattern("name=\"groups\\[1]\\.labelMatch\"\\s+value=\"1440p, Ultrawide, 240\\+ Hz\"")
-                .containsPattern("name=\"groups\\[1]\\.multiplier\"\\s+value=\"1,10\"")
-                .containsPattern("name=\"groups\\[10]\\.labelMatch\"\\s+value=\"4K, 27&quot;, 144\\+ Hz\"")
-                .containsPattern("name=\"groups\\[10]\\.multiplier\"\\s+value=\"1,08\"");
-    }
-
-    /** The message of a row whose parameters differ from its group names the group and both rows, at the field and above. */
-    @Test
-    void aRowWithOtherParametersThanItsGroupSaysWhichRowsDiffer() {
-        // given
-        CategoryPricingForm form = CategoryPricingForm.from(MonitoryPricingFixture.monitory());
-        form.getGroups().get(3).setMultiplier("1,2");
-
-        // when
-        String html = rendered(form, form.validate(group -> 0));
-
-        // then
-        String message = "Group Ultra Premium has different parameters in row 4 than in row 2 \u2014 the price is taken from the first.";
-        assertThat(occurrences(html, message)).isEqualTo(2);
-        assertThat(html).contains("href=\"#group-3-multiplier\"").contains("id=\"group-3-multiplier-error\"");
+        assertThat(html).contains("href=\"#group-2-name\"").contains("id=\"group-2-name-error\"")
+                .doesNotContain("id=\"group-1-name-error\"");
+        assertThat(occurrences(html, "The group name must be unique.")).isEqualTo(16);
     }
 
     /** RF-19: the group refused for being in use is back on the form, marked, so the operator sees what is kept. */

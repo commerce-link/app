@@ -31,8 +31,6 @@ public class FulfilmentSettingsForm {
     private String orderRealizationDays;
     private String defaultFulfilmentType;
     private boolean automatedFulfilment;
-    // blank: an order item without a catalog product is never allocated to a supplier automatically
-    private String automatedAllocationFallbackMinProfit;
     private boolean clientOrderPageEnabled;
     private boolean clientShippingAddressChangeEnabled;
     private boolean clientPreferredShippingDateEnabled;
@@ -50,8 +48,6 @@ public class FulfilmentSettingsForm {
         form.defaultFulfilmentType = config.getDefaultFulfilmentType() != null
                 ? config.getDefaultFulfilmentType().name() : FulfilmentType.WarehouseFulfilment.name();
         form.automatedFulfilment = config.isAutomatedFulfilment();
-        form.automatedAllocationFallbackMinProfit = config.getAutomatedAllocationFallbackMinProfit() != null
-                ? String.valueOf(config.getAutomatedAllocationFallbackMinProfit()) : "";
         form.clientOrderPageEnabled = config.isClientOrderPageEnabled();
         form.clientShippingAddressChangeEnabled = config.isClientShippingAddressChangeEnabled();
         form.clientPreferredShippingDateEnabled = config.isClientPreferredShippingDateEnabled();
@@ -80,9 +76,6 @@ public class FulfilmentSettingsForm {
         if (fulfilmentType() == null) {
             errors.put("defaultFulfilmentType", "store.fulfilment.type.required");
         }
-        if (StringUtils.isNotBlank(automatedAllocationFallbackMinProfit) && fallbackMinProfit() == null) {
-            errors.put("automatedAllocationFallbackMinProfit", "store.fulfilment.fallbackMinProfit.invalid");
-        }
         for (ShipmentType type : ShipmentType.values()) {
             if (selectedDays(type).isEmpty()) {
                 errors.put("preferredShippingDays", "store.fulfilment.preferredDays.required");
@@ -100,7 +93,6 @@ public class FulfilmentSettingsForm {
         config.setOrderRealizationDays(days(orderRealizationDays));
         config.setDefaultFulfilmentType(fulfilmentType());
         config.setAutomatedFulfilment(automatedFulfilment);
-        config.setAutomatedAllocationFallbackMinProfit(fallbackMinProfit());
         config.setClientOrderPageEnabled(clientOrderPageEnabled);
         config.setClientShippingAddressChangeEnabled(clientShippingAddressChangeEnabled);
         config.setClientPreferredShippingDateEnabled(clientPreferredShippingDateEnabled);
@@ -142,11 +134,6 @@ public class FulfilmentSettingsForm {
             }
         }
         return null;
-    }
-
-    private Integer fallbackMinProfit() {
-        String trimmed = StringUtils.trimToEmpty(automatedAllocationFallbackMinProfit);
-        return trimmed.matches("\\d{1,5}") ? Integer.valueOf(trimmed) : null;
     }
 
     private static Integer days(String value) {
