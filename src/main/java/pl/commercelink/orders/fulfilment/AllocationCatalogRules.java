@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import pl.commercelink.externaloffers.OfferEans;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.pim.api.PimCatalog;
+import pl.commercelink.pim.api.PimEntry;
 import pl.commercelink.products.CategoryDefinition;
 import pl.commercelink.products.CategoryDefinitionType;
 import pl.commercelink.products.PriceDefinition;
@@ -20,6 +21,7 @@ import pl.commercelink.stores.Store;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -64,6 +66,10 @@ class AllocationCatalogRules {
             }
         }
 
+        boolean hasAllocatingCategories() {
+            return !allocatingCategories.isEmpty();
+        }
+
         OptionalInt minProfitOf(OrderItem item) {
             OptionalInt lowest = OptionalInt.empty();
             for (String code : codesOf(item)) {
@@ -92,11 +98,21 @@ class AllocationCatalogRules {
             if (allocatingCategories.isEmpty() || StringUtils.isBlank(ean)) {
                 return List.of();
             }
-            return pimCatalog.withStoreData(store.getStoreId()).findByGtin(ean).stream()
-                    .flatMap(entry -> storePimAliases.aliasesOf(store.getStoreId(), entry.pimId()).stream())
-                    .flatMap(pimId -> productRepository.findAllByPimId(pimId).stream())
+            Optional<String> pimId = pimCatalog.withStoreData(store.getStoreId()).findByGtin(ean).map(PimEntry::pimId);
+            if (pimId.isEmpty()) {
+                log.warn("No minimal profit for code {} in store {}: the PIM has no single entry for this EAN",
+                        code, store.getStoreId());
+                return List.of();
+            }
+            List<Product> products = storePimAliases.aliasesOf(store.getStoreId(), pimId.get()).stream()
+                    .flatMap(alias -> productRepository.findAllByPimId(alias).stream())
                     .filter(product -> allocatingCategories.containsKey(product.getCategoryId()))
                     .toList();
+            if (products.isEmpty()) {
+                log.warn("No minimal profit for code {} in store {}: no product of PIM entry {} in a category with "
+                        + "automated supplier allocation on", code, store.getStoreId(), pimId.get());
+            }
+            return products;
         }
 
         // the index carries keys only, so the product is read in full to learn its pricing group

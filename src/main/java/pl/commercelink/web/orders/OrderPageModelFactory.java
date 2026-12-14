@@ -894,7 +894,8 @@ public class OrderPageModelFactory {
         }
         if (event.getType() == EventType.action && OrderEvent.AUTOMATED_SUPPLIER_ALLOCATION.equals(name)) {
             return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, null,
-                    AutomatedSupplierAllocationDetails.decode(event.getDetails()));
+                    AutomatedSupplierAllocationDetails.decode(event.getDetails()).stream()
+                            .map(OrderPageModel.AllocationRow::of).toList());
         }
         if (event.getType() == EventType.action && KNOWN_ACTIONS.contains(name)) {
             return new OrderPageModel.EventRow(at, "order.event.type.action." + name, null, null, List.of());

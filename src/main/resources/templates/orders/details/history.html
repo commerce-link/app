@@ -40,8 +40,7 @@
         <p class="cl-timeline-title" th:text="#{${e.titleKey()}}"></p>
         <p class="cl-timeline-desc" th:each="a : ${e.allocations()}"
            th:text="#{order.event.automatedAllocation.item(${a.item()}, ${a.qty()}, ${a.supplier()},
-                    ${#numbers.formatDecimal(a.price(), 1, 'WHITESPACE', 2, 'COMMA')},
-                    ${#numbers.formatDecimal(a.profit(), 1, 'WHITESPACE', 2, 'COMMA')})}"></p>
+                    ${a.price()}, ${a.profit()})}"></p>
     </th:block>
 </th:block>
 

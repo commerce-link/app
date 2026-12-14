@@ -278,7 +278,15 @@ public record OrderPageModel(String orderId, String shortId, String backHref, bo
      * titleKey, with argKey (a message key) or arg (plain text) as its only argument when present; allocations: the
      * items of an automated supplier allocation, listed after the title.
      */
-    public record EventRow(String at, String titleKey, String argKey, String arg,
-                           List<AutomatedSupplierAllocationDetails.Line> allocations) {
+    public record EventRow(String at, String titleKey, String argKey, String arg, List<AllocationRow> allocations) {
+    }
+
+    /** price and profit: gross per unit, formatted like every other amount of the order page. */
+    public record AllocationRow(String item, int qty, String supplier, String price, String profit) {
+
+        static AllocationRow of(AutomatedSupplierAllocationDetails.Line line) {
+            return new AllocationRow(line.item(), line.qty(), line.supplier(),
+                    Money.format(line.price().doubleValue()), Money.format(line.profit().doubleValue()));
+        }
     }
 }

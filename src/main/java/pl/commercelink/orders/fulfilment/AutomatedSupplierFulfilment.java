@@ -13,6 +13,7 @@ import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.stores.SupplierScope;
 import pl.commercelink.warehouse.WarehouseFulfilmentService;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,8 +27,8 @@ import java.util.stream.Collectors;
  * suppliers with "automated order allocation" on, by the algorithm the fulfilment queue suggests suppliers with
  * ({@link FulfilmentSuggestion#exact}), accepted here without an operator. It differs from the queue in two inputs
  * only, both overridable: the offers it reads ({@link #supplierOffers}) and the offers that count
- * ({@link #countedOffers}, the item's minimal profit); items of a category the store keeps out of the automat
- * ({@link AllocationCatalogRules.ForStore#excludes}) are not offered to suppliers at all. Like the queue for a
+ * ({@link #countedOffers}, the item's minimal profit); items the catalog gives no minimal profit
+ * ({@link #itemsToAllocate}) are not offered to suppliers at all. Like the queue for a
  * single order, it does not compare the supplier's quantity with the item's and never divides an item between
  * suppliers.
  */
@@ -72,13 +73,30 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
             return;
         }
         AllocationCatalogRules.ForStore rules = catalogRules.forStore(store);
+        if (!rules.hasAllocatingCategories()) {
+            log.warn("Nothing allocated to suppliers automatically in store {}: a supplier has it on, but no manual "
+                    + "catalog category does", store.getStoreId());
+            return;
+        }
         List<OrderItem> awaitingSupplier = itemsToAllocate(rules, leftForSuppliers);
+        leftForSuppliers.stream().filter(item -> !awaitingSupplier.contains(item)).forEach(item ->
+                log.warn("Order item {} of order {} (SKU {}) not allocated automatically: the catalog gives it no "
+                        + "minimal profit", item.getItemId(), item.getOrderId(), item.getSku()));
         if (awaitingSupplier.isEmpty()) {
             return;
         }
 
+        Map<String, Double> bestProfitBelowMin = new HashMap<>();
+        Predicate<FulfilmentItem> counted = countedOffers(rules, awaitingSupplier);
+        Predicate<FulfilmentItem> countedOrNoted = candidate -> {
+            boolean counts = counted.test(candidate);
+            if (!counts && candidate.getSource().getPriceGross() > 0) {
+                bestProfitBelowMin.merge(candidate.getAllocation().getOrderItemId(), profitOf(candidate), Math::max);
+            }
+            return counts;
+        };
         List<FulfilmentGroup> entries = supplierOffers(store)
-                .withCandidateFilter(binding.and(countedOffers(rules, awaitingSupplier)))
+                .withCandidateFilter(binding.and(countedOrNoted))
                 .build()
                 .runWithGrouping(awaitingSupplier);
         suggest(entries);
@@ -88,10 +106,23 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
                 .flatMap(group -> group.getFulfilmentItems().stream())
                 .toList();
         List<OrderItem> accepted = acceptedOf(awaitingSupplier, chosen);
+        awaitingSupplier.stream().filter(item -> !accepted.contains(item))
+                .forEach(item -> logNoOffer(item, bestProfitBelowMin.get(item.getItemId())));
         if (accepted.isEmpty()) {
             return;
         }
         recorder.record(store, commit(store.getStoreId(), accepted), chosen);
+    }
+
+    private static void logNoOffer(OrderItem item, Double bestProfitBelowMin) {
+        if (bestProfitBelowMin == null) {
+            log.warn("Order item {} of order {} (SKU {}) not allocated automatically: no offer of a supplier with "
+                    + "automated allocation on", item.getItemId(), item.getOrderId(), item.getSku());
+            return;
+        }
+        log.warn("Order item {} of order {} (SKU {}) not allocated automatically: the best offer leaves {} PLN gross "
+                        + "per unit, below its minimal profit", item.getItemId(), item.getOrderId(), item.getSku(),
+                Math.round(bestProfitBelowMin * 100) / 100.0);
     }
 
     /** Which of the items waiting for a supplier are offered to suppliers: those the catalog gives a minimal profit. */

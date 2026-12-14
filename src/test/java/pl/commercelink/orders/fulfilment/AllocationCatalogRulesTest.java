@@ -251,6 +251,23 @@ class AllocationCatalogRulesTest {
         assertThat(minProfit).hasValue(30);
     }
 
+    @Test
+    void storeHasAllocatingCategoriesOnlyWithAManualCategoryThatHasTheFlag() {
+        // given
+        category("cat-1", CategoryDefinitionType.Dynamic, definition("Default", 20));
+        category("cat-2", CategoryDefinitionType.Managed, definition("Default", 20))
+                .setIncludedInAutomatedSupplierAllocation(false);
+
+        // when
+        boolean withoutFlag = rules.forStore(store).hasAllocatingCategories();
+        category("cat-3", CategoryDefinitionType.Managed, definition("Default", 20));
+        boolean withFlag = rules.forStore(store).hasAllocatingCategories();
+
+        // then
+        assertThat(withoutFlag).isFalse();
+        assertThat(withFlag).isTrue();
+    }
+
     private CategoryDefinition category(String categoryId, CategoryDefinitionType type, PriceDefinition... definitions) {
         CategoryDefinition category = new CategoryDefinition().withName(categoryId);
         category.setCategoryId(categoryId);

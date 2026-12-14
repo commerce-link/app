@@ -100,6 +100,7 @@ class AutomatedSupplierFulfilmentTest {
         when(inventory.withEnabledSuppliersOnly(STORE_ID, SupplierScope.AUTOMATED_ALLOCATION)).thenReturn(supplierView);
         when(supplierView.findByEan(anyString())).thenReturn(MatchedInventory.empty(new InventoryKey()));
         when(catalogRules.forStore(store)).thenReturn(thresholds);
+        when(thresholds.hasAllocatingCategories()).thenReturn(true);
         when(thresholds.minProfitOf(any())).thenReturn(OptionalInt.of(20));
         when(supplierRegistry.get("Acme")).thenReturn(supplier("Acme", new ShippingCostPolicy.Free()));
         when(supplierRegistry.get("Beta")).thenReturn(supplier("Beta", new ShippingCostPolicy.Free()));
@@ -178,6 +179,20 @@ class AutomatedSupplierFulfilmentTest {
 
         // then
         verify(catalogRules, never()).forStore(any());
+        verify(inventory, never()).withEnabledSuppliersOnly(any(), any());
+    }
+
+    @Test
+    void suppliersAreNotReadWhenNoCategoryAllocatesAutomatically() {
+        // given
+        when(thresholds.hasAllocatingCategories()).thenReturn(false);
+        OrderItem item = item(EAN, 1, 200);
+
+        // when
+        fulfilment.run(STORE_ID, List.of(item));
+
+        // then
+        assertThat(item.isNew()).isTrue();
         verify(inventory, never()).withEnabledSuppliersOnly(any(), any());
     }
 
