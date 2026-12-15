@@ -603,6 +603,80 @@ class ExternalOfferResolverTest {
         assertThat(result).map(ResolvedOffer::category).contains("Krzesła");
     }
 
+    private static PimEntry entryInPimCategory(String pimId, String gtin, String category, String categoryId) {
+        return new PimEntry(pimId, ScopedPimCatalog.identifiers(gtin, "M-" + pimId), "Brand", "Global " + pimId,
+                category, null, true, 1000, 1200, categoryId, null);
+    }
+
+    @Test
+    void ownOfferTakesTheStoresNameForThePimCategoryOfItsEntry() {
+        // given
+        storeSees("pim-1", entryInPimCategory("pim-1", "5900000000011", "Urządzenia SSD", "1563"));
+        when(storeCategories.categoryNamesByPimCategoryId(STORE)).thenReturn(Map.of("1563", "Dysk"));
+
+        // when
+        Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
+
+        // then
+        assertThat(result).map(ResolvedOffer::category).contains("Dysk");
+    }
+
+    @Test
+    void ownOfferMappedCategoryWinsOverTheCategoryItsProductSitsIn() {
+        // given
+        storeSees("pim-1", entryInPimCategory("pim-1", "5900000000011", "Urządzenia SSD", "1563"));
+        when(storeCategories.categoryNamesByPimCategoryId(STORE)).thenReturn(Map.of("1563", "Dysk"));
+        when(aliases.aliasesOf(STORE, "pim-1")).thenReturn(Set.of("pim-1"));
+        catalogCategory("c1", "Akcesoria");
+        catalogProduct("c1", "p1", "pim-1", "5901234567890", "M1");
+
+        // when
+        Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
+
+        // then
+        assertThat(result).map(ResolvedOffer::category).contains("Dysk");
+    }
+
+    @Test
+    void ownOfferWithoutAStoreMappingKeepsThePimCategoryNameAsTheWarehouseDoes() {
+        // given
+        storeSees("pim-1", entryInPimCategory("pim-1", "5900000000011", "Urządzenia SSD", "1563"));
+        when(aliases.aliasesOf(STORE, "pim-1")).thenReturn(Set.of("pim-1"));
+        catalogCategory("c1", "Dyski");
+        catalogProduct("c1", "p1", "pim-1", "5901234567890", "M1");
+
+        // when
+        Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
+
+        // then
+        assertThat(result).map(ResolvedOffer::category).contains("Urządzenia SSD");
+    }
+
+    @Test
+    void ownOfferWithoutAStoreMappingOrCatalogProductKeepsThePimCategoryName() {
+        // given
+        storeSees("pim-1", entryInPimCategory("pim-1", "5900000000011", "Urządzenia SSD", "1563"));
+
+        // when
+        Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
+
+        // then
+        assertThat(result).map(ResolvedOffer::category).contains("Urządzenia SSD");
+    }
+
+    @Test
+    void ownOfferWithoutAPimCategoryIdDoesNotReadTheStoreMapping() {
+        // given
+        storeSees("pim-1", globalEntry("pim-1", "5900000000011", "M1", "Urządzenia SSD"));
+
+        // when
+        Optional<ResolvedOffer> result = resolver.resolve(STORE, EMPIK, "pim-1");
+
+        // then
+        assertThat(result).map(ResolvedOffer::category).contains("Urządzenia SSD");
+        verify(storeCategories, never()).categoryNamesByPimCategoryId(any());
+    }
+
     @Test
     void ownOfferTakesCatalogCodesOnlyFromProductsInTheStoresOwnCategories() {
         // given

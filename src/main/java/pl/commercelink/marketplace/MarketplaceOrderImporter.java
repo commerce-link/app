@@ -199,7 +199,9 @@ public class MarketplaceOrderImporter {
         String fullName = StringUtils.defaultString(StringUtils.normalizeSpace(address.name()));
         shipping.setName(StringUtils.substringBeforeLast(fullName, " "));
         shipping.setSurname(StringUtils.substringAfterLast(fullName, " "));
-        shipping.setCompanyName(customer.company());
+        // the company line typed for this address (a company or a courier hint such as a building's name); a marketplace
+        // that sends none per address leaves the invoice company, as before
+        shipping.setCompanyName(StringUtils.isNotBlank(address.company()) ? address.company() : customer.company());
         shipping.setEmail(customer.email());
         shipping.setPhone(address.phone());
         shipping.setStreetAndNumber(address.street());

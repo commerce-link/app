@@ -19,7 +19,6 @@ import pl.commercelink.products.ProductCatalog;
 import pl.commercelink.products.ProductCatalogRepository;
 import pl.commercelink.products.ProductRepository;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -57,7 +56,6 @@ class StoreEntryPinningTest {
     private ProductCatalogRepository productCatalogRepository;
 
     private final List<Product> products = new ArrayList<>();
-    private final StoreEntryCodeHistory history = new StoreEntryCodeHistory(Clock.systemUTC());
     private StoreEntryPinning pinning;
 
     @BeforeEach
@@ -90,35 +88,21 @@ class StoreEntryPinningTest {
             detached.forEach(product -> product.setPimId(null));
             return detached;
         });
-        pinning = new StoreEntryPinning(productRepository, productCatalogRepository, history);
+        pinning = new StoreEntryPinning(productRepository, productCatalogRepository);
     }
 
     @Test
-    void detachedProductIsNotPinnedToAGlobalEntryByItsManufacturerCode() {
+    void announcementWithOtherEansThanTheCopyDetachesNothing() {
         // given
-        PimCatalog copy = ScopedPimCatalog.of(
-                storeEntry("X", STORE, List.of(E1), List.of()),
-                ScopedPimCatalog.globalEntry("G", E3, "A1", "cat"));
-        Product product = branded(product("p1", STORE_CATEGORY, "X", E1, "A1"), "Brand");
+        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of()));
+        Product product = product("p1", STORE_CATEGORY, "X", E1, "A1");
 
         // when
         pinning.onStoreEntryAnnounced(event("X", List.of(E9), List.of()), copy);
 
         // then
-        assertThat(product.getPimId()).isNull();
-    }
-
-    @Test
-    void productPinnedByARemovedEanIsDetached() {
-        // given
-        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of()));
-        Product product = product("p1", STORE_CATEGORY, "X", E1, null);
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of()), copy);
-
-        // then
-        assertThat(product.getPimId()).isNull();
+        assertThat(product.getPimId()).isEqualTo("X");
+        verify(productRepository, never()).save(any());
     }
 
     @Test
@@ -175,66 +159,10 @@ class StoreEntryPinningTest {
     }
 
     @Test
-    void productWhoseEanWasRemovedIsDetachedThoughTheEntryKeepsItsMpn() {
-        // given
-        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of("M1")));
-        Product product = product("p1", STORE_CATEGORY, "X", E1, "M1");
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of("M1")), copy);
-
-        // then
-        assertThat(product.getPimId()).isNull();
-    }
-
-    @Test
     void productWhoseMpnWasRemovedStays() {
         // given
         PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of("M1")));
         Product product = product("p1", STORE_CATEGORY, "X", E9, "M1");
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E1), List.of()), copy);
-
-        // then
-        assertThat(product.getPimId()).isEqualTo("X");
-    }
-
-    @Test
-    void productPinnedByACodeOnlyTheHistoryStillKnowsIsDetached() {
-        // given: another event's refresh already put the new codes into the copy
-        history.remember(List.of(storeEntry("X", STORE, List.of(E1), List.of())));
-        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E2), List.of()));
-        Product product = product("p1", STORE_CATEGORY, "X", E1, null);
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of()), copy);
-
-        // then
-        assertThat(product.getPimId()).isNull();
-    }
-
-    @Test
-    void productPinnedBySiblingEanStaysWhenTheHistoryKnowsTheOldCodes() {
-        // given
-        history.remember(List.of(storeEntry("X", STORE, List.of(E1), List.of())));
-        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E2), List.of()));
-        Product product = product("p1", STORE_CATEGORY, "X", E9, "M9");
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of()), copy);
-
-        // then
-        assertThat(product.getPimId()).isEqualTo("X");
-    }
-
-    @Test
-    void codeTheEditPutBackIsNotDetachedThoughTheHistoryHasOthers() {
-        // given: E1 -> E2 -> back to E1
-        history.remember(List.of(storeEntry("X", STORE, List.of(E1), List.of())));
-        history.remember(List.of(storeEntry("X", STORE, List.of(E2), List.of())));
-        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of()));
-        Product product = product("p1", STORE_CATEGORY, "X", E1, null);
 
         // when
         pinning.onStoreEntryAnnounced(event("X", List.of(E1), List.of()), copy);
@@ -258,18 +186,17 @@ class StoreEntryPinningTest {
         }
 
         // then
-        assertThat(infos).anySatisfy(line -> assertThat(line)
-                .contains("c1/p1").contains("X -> null").contains("removed"));
+        assertThat(infos).noneSatisfy(line -> assertThat(line).contains("c1/p1"));
         assertThat(infos).anySatisfy(line -> assertThat(line)
                 .contains("c1/p2").contains("null -> X").contains("matches"));
-        assertThat(infos).anySatisfy(line -> assertThat(line).contains("1 products unpinned, 1 pinned"));
+        assertThat(infos).anySatisfy(line -> assertThat(line).contains("1 products pinned or moved here"));
     }
 
     @Test
     void failedSaveLeavesNoPinChangeInTheLog() {
         // given
         PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of()));
-        product("p1", STORE_CATEGORY, "X", E1, null);
+        product("p1", STORE_CATEGORY, null, E2, null);
         doThrow(new IllegalStateException("save failed")).when(productRepository).save(any());
 
         // when
@@ -301,71 +228,6 @@ class StoreEntryPinningTest {
 
         // then
         assertThat(infos).anySatisfy(line -> assertThat(line).contains("c1/p1").contains("pin X -> G"));
-    }
-
-    @Test
-    void eventThatChangesNothingIsLoggedAndSaysTheOldCodesAreUnknown() {
-        // given
-        PimCatalog copy = ScopedPimCatalog.of();
-        Product product = product("p1", STORE_CATEGORY, "X", E1, null);
-
-        // when
-        List<String> infos;
-        try (CapturedLogs logs = CapturedLogs.of(StoreEntryPinning.class)) {
-            pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of()), copy);
-            infos = logs.infos();
-        }
-
-        // then
-        assertThat(product.getPimId()).isEqualTo("X");
-        assertThat(infos).singleElement().satisfies(line -> assertThat(line)
-                .contains("PIM entry X of store s1").contains("0 products unpinned, 0 pinned")
-                .contains("unknown to this instance"));
-    }
-
-    @Test
-    void eventWithKnownOldCodesDoesNotSayTheyAreUnknown() {
-        // given
-        PimCatalog copy = ScopedPimCatalog.of(storeEntry("X", STORE, List.of(E1), List.of()));
-
-        // when
-        List<String> infos;
-        try (CapturedLogs logs = CapturedLogs.of(StoreEntryPinning.class)) {
-            pinning.onStoreEntryAnnounced(event("X", List.of(E1), List.of()), copy);
-            infos = logs.infos();
-        }
-
-        // then
-        assertThat(infos).singleElement().satisfies(line -> assertThat(line)
-                .contains("0 products unpinned, 0 pinned").doesNotContain("unknown"));
-    }
-
-    @Test
-    void detachedProductIsPinnedToAMatchingGlobalEntry() {
-        // given
-        PimCatalog copy = ScopedPimCatalog.of(
-                storeEntry("X", STORE, List.of(E1), List.of()),
-                ScopedPimCatalog.globalEntry("G", E1, null, "cat"));
-        Product product = product("p1", STORE_CATEGORY, "X", E1, null);
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of()), copy);
-
-        // then
-        assertThat(product.getPimId()).isEqualTo("G");
-    }
-
-    @Test
-    void detachedProductIsNotPinnedBackToTheSameEntry() {
-        // given
-        PimCatalog copy = ScopedPimCatalog.of(ScopedPimCatalog.globalEntry("X", E1, null, "cat"));
-        Product product = product("p1", STORE_CATEGORY, "X", E1, null);
-
-        // when
-        pinning.onStoreEntryAnnounced(event("X", List.of(E2), List.of()), copy);
-
-        // then
-        assertThat(product.getPimId()).isNull();
     }
 
     @Test

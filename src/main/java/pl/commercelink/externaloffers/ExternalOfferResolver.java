@@ -156,10 +156,25 @@ public class ExternalOfferResolver {
                     .orElseGet(() -> entry.primaryGtin().orElse(null)));
             String mfn = product.map(Product::getManufacturerCode).filter(StringUtils::isNotBlank)
                     .orElseGet(() -> entry.primaryMpn().orElse(null));
-            // an entry without a PIM category takes the name of its catalog category, as the store's pricelist does
-            String category = StringUtils.isNotBlank(entry.category()) ? entry.category()
-                    : product.map(p -> categoryNamesById().get(p.getCategoryId())).orElse(null);
-            return new ResolvedOffer(entry.pimId(), ean, mfn, category, source);
+            return new ResolvedOffer(entry.pimId(), ean, mfn, ownOfferCategory(entry, product), source);
+        }
+
+        /**
+         * Named exactly as a warehouse item of the same goods is ({@code WarehouseItemFactory}), so "Assign from
+         * warehouse" finds it: the store's name for the entry's PIM category, else the PIM's own name. Only an entry
+         * without a PIM category takes the name of the catalog category its product is in, as the store's pricelist does.
+         */
+        private String ownOfferCategory(PimEntry entry, Optional<Product> product) {
+            if (StringUtils.isNotBlank(entry.categoryId())) {
+                String storeName = storeCategoryNames().get(entry.categoryId());
+                if (StringUtils.isNotBlank(storeName)) {
+                    return storeName;
+                }
+            }
+            if (StringUtils.isNotBlank(entry.category())) {
+                return entry.category();
+            }
+            return product.map(p -> categoryNamesById().get(p.getCategoryId())).filter(StringUtils::isNotBlank).orElse(null);
         }
 
         // a store product may still be pinned to the clone's source, so every alias of the id is looked up

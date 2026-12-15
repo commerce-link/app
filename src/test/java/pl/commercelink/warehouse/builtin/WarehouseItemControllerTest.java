@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import pl.commercelink.orders.FulfilmentStatus;
 import pl.commercelink.starter.security.CustomSecurityContext;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -467,5 +468,39 @@ class WarehouseItemControllerTest {
         assertThat(saved.getValue().getComment()).isEqualTo("Old page");
         assertThat(saved.getValue().getTax()).isEqualTo(1.23);
         assertThat(saved.getValue().getCost()).isEqualTo(689.0);
+    }
+
+    @Test
+    void availableItemsWithCodesReadTheWholeStoreOnce() throws Exception {
+        // given
+        WarehouseItem elsewhere = item(FulfilmentStatus.Delivered);
+        elsewhere.setCategory("Inne");
+        elsewhere.setEan("8806094215038");
+        when(repository.findAllFiltered("store-1", List.of(), List.of(FulfilmentStatus.Ordered, FulfilmentStatus.Delivered)))
+                .thenReturn(List.of(elsewhere));
+
+        // when
+        List<AvailableWarehouseItemDto> result = asStore(() -> controller.availableWarehouseItems("Dysk", "8806094215038"));
+
+        // then
+        assertThat(result).extracting(AvailableWarehouseItemDto::itemId, AvailableWarehouseItemDto::sameEan)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(ID, true));
+        verify(repository).findAllFiltered("store-1", List.of(), List.of(FulfilmentStatus.Ordered, FulfilmentStatus.Delivered));
+    }
+
+    @Test
+    void availableItemsWithoutCodesFilterTheCategoryInTheQuery() throws Exception {
+        // given
+        WarehouseItem disk = item(FulfilmentStatus.Delivered);
+        disk.setCategory("Dysk");
+        when(repository.findAllFiltered("store-1", List.of("Dysk"), List.of(FulfilmentStatus.Ordered, FulfilmentStatus.Delivered)))
+                .thenReturn(List.of(disk));
+
+        // when
+        List<AvailableWarehouseItemDto> result = asStore(() -> controller.availableWarehouseItems("Dysk", ""));
+
+        // then
+        assertThat(result).extracting(AvailableWarehouseItemDto::sameEan).containsExactly(false);
+        verify(repository).findAllFiltered("store-1", List.of("Dysk"), List.of(FulfilmentStatus.Ordered, FulfilmentStatus.Delivered));
     }
 }

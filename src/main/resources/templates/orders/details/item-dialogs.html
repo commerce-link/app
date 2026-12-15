@@ -150,9 +150,11 @@
                     <input class="cl-input" id="assign-warehouse-search" type="search" data-cl-warehouse-search
                            th:placeholder="#{order.item.assign.sku.search.placeholder}">
                 </div>
+                <p class="cl-help" data-cl-warehouse-elsewhere hidden th:text="#{order.item.assign.warehouse.elsewhere}"></p>
                 <table class="cl-table is-compact"
                        th:attr="data-status-ordered=#{FulfilmentStatus.Ordered}, data-status-delivered=#{FulfilmentStatus.Delivered},
-                                data-condition-openbox=#{ItemCondition.OpenBox}, data-condition-damaged=#{ItemCondition.Damaged}">
+                                data-condition-openbox=#{ItemCondition.OpenBox}, data-condition-damaged=#{ItemCondition.Damaged},
+                                data-same-ean=#{order.item.assign.warehouse.same.ean}">
                     <caption class="cl-visually-hidden" th:text="#{order.item.menu.assign.warehouse}"></caption>
                     <thead><tr>
                         <th scope="col" class="cl-table-check"><span class="cl-visually-hidden" th:text="#{order.item.assign.sku.pick}"></span></th>

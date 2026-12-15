@@ -578,14 +578,18 @@
         var cache = {};
         var data = [];
         var chosen = '';
+        var lineCategory = '';
 
-        function load(category, done) {
-            if (cache[category]) {
-                data = cache[category];
+        // the line's codes bring the stock with its EAN from any category, which a category named otherwise would hide
+        function load(category, codes, done) {
+            var key = category + '\n' + codes;
+            if (cache[key]) {
+                data = cache[key];
                 done();
                 return;
             }
-            fetch(form.getAttribute('data-url') + '?category=' + encodeURIComponent(category))
+            fetch(form.getAttribute('data-url') + '?category=' + encodeURIComponent(category)
+                + '&codes=' + encodeURIComponent(codes))
                 .then(function (response) {
                     return response.ok ? response.json() : [];
                 })
@@ -593,7 +597,7 @@
                     return [];
                 })
                 .then(function (loaded) {
-                    cache[category] = loaded;
+                    cache[key] = loaded;
                     data = loaded;
                     done();
                 });
@@ -619,7 +623,14 @@
                 radio.setAttribute('aria-label', i.name || i.ean);
                 pick.appendChild(radio);
                 row.appendChild(pick);
-                cell(row, i.name);
+                var name = cell(row, i.name);
+                if (i.sameEan) {
+                    var same = document.createElement('span');
+                    same.className = 'cl-status is-info';
+                    same.textContent = table.getAttribute('data-same-ean');
+                    name.appendChild(document.createTextNode(' '));
+                    name.appendChild(same);
+                }
                 cell(row, i.ean, 'cl-table-code');
                 cell(row, i.serialNo, 'cl-table-code');
                 cell(row, i.qty, 'is-numeric');
@@ -644,6 +655,10 @@
                 rows.appendChild(row);
             });
             dialog.querySelector('[data-cl-warehouse-none]').hidden = shown.length > 0;
+            dialog.querySelector('[data-cl-warehouse-elsewhere]').hidden = !lineCategory || data.length === 0
+                || data.some(function (i) {
+                    return i.category === lineCategory;
+                });
             dialog.querySelector('[data-cl-warehouse-submit]').disabled = !chosen;
             dialog.querySelector('[data-cl-warehouse-hint]').hidden = !!chosen;
         }
@@ -654,7 +669,8 @@
             search.value = '';
             chosen = '';
             form.querySelector('[data-cl-warehouse-item]').value = '';
-            load(trigger.getAttribute('data-category') || '', render);
+            lineCategory = trigger.getAttribute('data-category') || '';
+            load(lineCategory, trigger.getAttribute('data-sku') || '', render);
         });
         search.addEventListener('input', render);
     })();

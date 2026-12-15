@@ -25,7 +25,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.expression.StandardBeanExpressionResolver;
 import org.springframework.scheduling.annotation.Scheduled;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -435,47 +434,10 @@ class PimCatalogRegistryTest {
         };
     }
 
-    @Test
-    void refreshRecordsTheStoreEntryCodesBeforeTheCopyChanges() {
-        // given
-        StoreEntryCodeHistory history = new StoreEntryCodeHistory(Clock.systemUTC());
-        PimView storeView = mock(PimView.class);
-        when(storeView.findAll()).thenReturn(List.of(
-                pimEntry("X", "5900000000011", "s1"), pimEntry("G", "5900000000022", null)));
-        when(catalogMock.withStoreData("s1")).thenReturn(storeView);
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository,
-                () -> List.of("s1", " "), history);
-
-        // when
-        registry.requestRefresh();
-
-        // then
-        var order = inOrder(catalogMock);
-        order.verify(catalogMock, timeout(2000)).withStoreData("s1");
-        order.verify(catalogMock, timeout(2000)).refresh();
-        assertThat(history.eansOf("X")).containsExactly("5900000000011");
-        assertThat(history.eansOf("G")).isEmpty();
-    }
-
-    @Test
-    void refreshRunsWhenTheStoreEntryCodesCannotBeRecorded() {
-        // given
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository,
-                () -> { throw new IllegalStateException("DynamoDB down"); },
-                new StoreEntryCodeHistory(Clock.systemUTC()));
-
-        // when
-        registry.requestRefresh();
-
-        // then
-        verify(catalogMock, timeout(2000)).refresh();
-    }
-
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
 
     private PimCatalogRegistry registryPublishingTo(ApplicationEventPublisher publisher) {
-        return new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, List::of,
-                new StoreEntryCodeHistory(Clock.systemUTC()), publisher);
+        return new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, publisher);
     }
 
     @Test

@@ -100,6 +100,14 @@ public final class CatalogPaths {
         return product(catalogId, categoryId, productId) + "/delete";
     }
 
+    public static String productPim(String catalogId, String categoryId, String productId) {
+        return product(catalogId, categoryId, productId) + "/pim";
+    }
+
+    public static String productPimDetach(String catalogId, String categoryId, String productId) {
+        return productPim(catalogId, categoryId, productId) + "/detach";
+    }
+
     public static String productsBulk(String catalogId, String categoryId) {
         return category(catalogId, categoryId) + "/products/bulk";
     }
