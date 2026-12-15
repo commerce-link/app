@@ -41,6 +41,22 @@ public class OrderItemsRepository extends DynamoDbRepository<OrderItem> {
     }
 
     /**
+     * The order's items as every write acknowledged before this call left them: one consistent query on the order's
+     * partition, for a reader that follows a writer in another process (a queue message sent after the save).
+     */
+    public List<OrderItem> findByOrderIdConsistently(String orderId) {
+        Map<String, AttributeValue> eav = new HashMap<>();
+        eav.put(":orderId", new AttributeValue().withS(orderId));
+        DynamoDBQueryExpression<OrderItem> query = new DynamoDBQueryExpression<OrderItem>()
+                .withKeyConditionExpression("orderId = :orderId")
+                .withExpressionAttributeValues(eav)
+                .withConsistentRead(true);
+        return dynamoDBMapper.query(OrderItem.class, query).stream()
+                .sorted(ITEM_ORDER)
+                .collect(Collectors.toList());
+    }
+
+    /**
      * The items of each given order (keys in the given order), each list sorted like scanAndSort. orderId is the
      * table's hash key, so every order is one query on its own partition; findByOrderId filters a scan of the whole
      * table, which a page of printed order cards would repeat up to 50 times.

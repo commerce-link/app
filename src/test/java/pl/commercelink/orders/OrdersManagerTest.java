@@ -16,7 +16,7 @@ import pl.commercelink.products.ProductDataFixture;
 import pl.commercelink.taxonomy.Categories;
 import pl.commercelink.taxonomy.Taxonomy;
 import pl.commercelink.invoicing.api.Price;
-import pl.commercelink.orders.fulfilment.AutomatedSupplierFulfilment;
+import pl.commercelink.orders.fulfilment.AutomatedFulfilment;
 import pl.commercelink.orders.fulfilment.ManualWarehouseItemFulfilment;
 import pl.commercelink.orders.fulfilment.OrderFulfilmentEventPublisher;
 import pl.commercelink.orders.notifications.OrderNotificationsEventPublisher;
@@ -67,7 +67,7 @@ class OrdersManagerTest {
     @Mock
     private OrderFulfilmentEventPublisher orderFulfilmentEventPublisher;
     @Mock
-    private AutomatedSupplierFulfilment automatedFulfilment;
+    private AutomatedFulfilment automatedFulfilment;
     @Mock
     private OrderLifecycleEventPublisher orderLifecycleEventPublisher;
     @Mock

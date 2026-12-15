@@ -9,7 +9,6 @@ import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrderLifecycle;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.stores.Store;
-import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.stores.SupplierScope;
 import pl.commercelink.warehouse.WarehouseFulfilmentService;
 
@@ -23,8 +22,8 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
- * The automated fulfilment of a new order with the supplier step: what the warehouse left is offered to the store's
- * suppliers with "automated order allocation" on, by the algorithm the fulfilment queue suggests suppliers with
+ * The supplier step of the automated fulfilment, run by {@link AutomatedFulfilment}: what the warehouse left is
+ * offered to the store's suppliers with "automated order allocation" on, by the algorithm the fulfilment queue suggests suppliers with
  * ({@link FulfilmentSuggestion#exact}), accepted here without an operator. It differs from the queue in two inputs
  * only, both overridable: the offers it reads ({@link #supplierOffers}) and the offers that count
  * ({@link #countedOffers}, the item's minimal profit); items the catalog gives no minimal profit
@@ -34,36 +33,21 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
+public class AutomatedSupplierFulfilment extends OrderFulfilment {
 
+    private final Inventory inventory;
     private final SupplierRegistry supplierRegistry;
     private final AllocationCatalogRules catalogRules;
-    private final AutomatedSupplierAllocationRecorder recorder;
 
-    public AutomatedSupplierFulfilment(Inventory inventory, OrdersRepository ordersRepository, OrderLifecycle orderLifecycle, OrderItemsRepository orderItemsRepository, WarehouseFulfilmentService warehouseFulfilmentService, StoresRepository storesRepository, SupplierRegistry supplierRegistry, AllocationCatalogRules catalogRules, AutomatedSupplierAllocationRecorder recorder) {
-        super(inventory, ordersRepository, orderLifecycle, orderItemsRepository, warehouseFulfilmentService, storesRepository);
+    public AutomatedSupplierFulfilment(Inventory inventory, OrdersRepository ordersRepository, OrderLifecycle orderLifecycle, OrderItemsRepository orderItemsRepository, WarehouseFulfilmentService warehouseFulfilmentService, SupplierRegistry supplierRegistry, AllocationCatalogRules catalogRules) {
+        super(ordersRepository, orderItemsRepository, orderLifecycle, warehouseFulfilmentService);
 
+        this.inventory = inventory;
         this.supplierRegistry = supplierRegistry;
         this.catalogRules = catalogRules;
-        this.recorder = recorder;
     }
 
-    @Override
-    public void run(String storeId, List<OrderItem> orderItems) {
-        Store store = storesRepository.findById(storeId);
-        ExternalSupplierBinding binding = bindingOf(storeId, store, orderItems);
-
-        // the warehouse always goes first: suppliers get only what it left
-        List<OrderItem> leftByWarehouse = reserveInWarehouse(storeId, binding, orderItems);
-        try {
-            allocateToSuppliers(store, binding, leftByWarehouse);
-        } catch (RuntimeException e) {
-            // the warehouse part is saved and the items stay New for the operator, as without the supplier step
-            log.error("Automated supplier allocation failed for store {}", storeId, e);
-        }
-    }
-
-    private void allocateToSuppliers(Store store, ExternalSupplierBinding binding, List<OrderItem> orderItems) {
+    void run(Store store, ExternalSupplierBinding binding, List<OrderItem> orderItems) {
         if (store == null || !store.allocatesOrdersToSuppliersAutomatically()) {
             return;
         }
@@ -111,7 +95,7 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
         if (accepted.isEmpty()) {
             return;
         }
-        recorder.record(store, commit(store.getStoreId(), accepted), chosen);
+        commit(store.getStoreId(), accepted);
     }
 
     private static void logNoOffer(OrderItem item, Double bestProfitBelowMin) {
@@ -165,7 +149,7 @@ public class AutomatedSupplierFulfilment extends AutomatedOrderFulfilment {
     }
 
     // an item a supplier was already assigned to (by the operator, or an earlier run) is not the automat's to change
-    private static boolean awaitsSupplier(OrderItem item) {
+    static boolean awaitsSupplier(OrderItem item) {
         return item.isNew() && item.isProduct() && item.hasSKU() && item.getDeliveryId() == null && item.getPrice() > 0;
     }
 

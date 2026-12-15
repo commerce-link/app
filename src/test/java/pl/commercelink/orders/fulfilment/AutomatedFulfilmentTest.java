@@ -1,11 +1,11 @@
 package pl.commercelink.orders.fulfilment;
 
+import io.awspring.cloud.sqs.operations.SqsTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -37,17 +37,15 @@ import java.util.OptionalInt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static pl.commercelink.orders.fulfilment.FulfilmentTestFixtures.supplier;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class AutomatedSupplierFulfilmentTest {
+class AutomatedFulfilmentTest {
 
     private static final String STORE_ID = "store-1";
     private static final String ORDER_ID = "order-1";
@@ -73,13 +71,12 @@ class AutomatedSupplierFulfilmentTest {
     @Mock
     private SupplierRegistry supplierRegistry;
     @Mock
+    private SqsTemplate sqsTemplate;
+    @Mock
     private AllocationCatalogRules catalogRules;
     @Mock
     private AllocationCatalogRules.ForStore thresholds;
-    @Mock
-    private AutomatedSupplierAllocationRecorder recorder;
-    @InjectMocks
-    private AutomatedSupplierFulfilment fulfilment;
+    private AutomatedFulfilment fulfilment;
     @Captor
     private ArgumentCaptor<List<OrderItem>> saved;
 
@@ -87,6 +84,14 @@ class AutomatedSupplierFulfilmentTest {
 
     @BeforeEach
     void setUp() {
+        // both steps are the real ones, handed over as outside production (at once, no queue): the suite pins what
+        // a run leaves on the items
+        fulfilment = new AutomatedFulfilment(storesRepository, ordersRepository,
+                new AutomatedOrderFulfilment(inventory, ordersRepository, orderLifecycle, orderItemsRepository,
+                        warehouseFulfilmentService),
+                new SupplierAllocationEventPublisher("localhost", sqsTemplate,
+                        new AutomatedSupplierFulfilment(inventory, ordersRepository, orderLifecycle,
+                                orderItemsRepository, warehouseFulfilmentService, supplierRegistry, catalogRules)));
         store.setStoreId(STORE_ID);
         FulfilmentConfiguration configuration = new FulfilmentConfiguration();
         configuration.setSupplierConnections(new ArrayList<>(List.of(allocating("Acme"), allocating("Beta"))));
@@ -117,7 +122,6 @@ class AutomatedSupplierFulfilmentTest {
         // then
         verify(inventory, never()).withEnabledSuppliersOnly(any(), any());
         verify(orderItemsRepository, never()).batchSave(any());
-        verifyNoInteractions(recorder);
     }
 
     @Test
@@ -135,7 +139,6 @@ class AutomatedSupplierFulfilmentTest {
         assertThat(item.isInAllocation()).isTrue();
         assertThat(item.getDeliveryId()).isEqualTo("Beta");
         assertThat(item.getEan()).isEqualTo(EAN);
-        verify(recorder).record(eq(store), eq(List.of(item)), any());
     }
 
     @Test

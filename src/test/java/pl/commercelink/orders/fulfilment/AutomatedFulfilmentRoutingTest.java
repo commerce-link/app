@@ -22,7 +22,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class AutomatedOrderFulfilmentRoutingTest {
+class AutomatedFulfilmentRoutingTest {
 
     private static final String STORE_ID = "store-1";
     private static final String ORDER_ID = "order-1";
@@ -42,6 +42,8 @@ class AutomatedOrderFulfilmentRoutingTest {
     @Mock
     private InventoryView inventoryView;
     @Mock
+    private SupplierAllocationEventPublisher supplierStep;
+    @Mock
     private OrderItem orderItem;
 
     @Test
@@ -50,9 +52,10 @@ class AutomatedOrderFulfilmentRoutingTest {
         when(inventory.withWarehouseDataOnly(STORE_ID)).thenReturn(inventoryView);
         when(orderItem.getOrderId()).thenReturn(ORDER_ID);
 
-        AutomatedOrderFulfilment service = new AutomatedOrderFulfilment(
-                inventory, ordersRepository, orderLifecycle, orderItemsRepository,
-                warehouseFulfilmentService, storesRepository);
+        AutomatedFulfilment service = new AutomatedFulfilment(storesRepository, ordersRepository,
+                new AutomatedOrderFulfilment(inventory, ordersRepository, orderLifecycle, orderItemsRepository,
+                        warehouseFulfilmentService),
+                supplierStep);
 
         // when
         service.run(STORE_ID, List.of(orderItem));

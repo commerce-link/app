@@ -21,7 +21,7 @@ public class OrderFulfilmentEventPublisher {
     private SqsTemplate sqsTemplate;
 
     @Autowired
-    private AutomatedSupplierFulfilment automatedFulfilment;
+    private AutomatedFulfilment automatedFulfilment;
 
     @Autowired
     private OrderItemsRepository orderItemsRepository;

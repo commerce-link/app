@@ -6,7 +6,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import pl.commercelink.inventory.deliveries.DropshipItemLookup;
-import pl.commercelink.orders.fulfilment.AutomatedSupplierFulfilment;
+import pl.commercelink.orders.fulfilment.AutomatedFulfilment;
 import pl.commercelink.orders.fulfilment.ManualWarehouseItemFulfilment;
 import pl.commercelink.orders.fulfilment.OrderFulfilmentEventPublisher;
 import pl.commercelink.orders.notifications.OrderNotificationsEventPublisher;
@@ -42,7 +42,7 @@ public class OrdersManager {
     @Autowired
     private OrderFulfilmentEventPublisher orderFulfilmentEventPublisher;
     @Autowired
-    private AutomatedSupplierFulfilment automatedFulfilment;
+    private AutomatedFulfilment automatedFulfilment;
     @Autowired
     private ManualWarehouseItemFulfilment manualWarehouseItemFulfilment;
     @Autowired

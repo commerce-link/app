@@ -14,7 +14,7 @@ import java.util.List;
 public class OrderFulfilmentEventListener {
 
     @Autowired
-    private AutomatedSupplierFulfilment automatedFulfilment;
+    private AutomatedFulfilment automatedFulfilment;
 
     @Autowired
     private OrderItemsRepository orderItemsRepository;
