@@ -52,15 +52,19 @@ class DeliveryTest {
         confirmedByHand.setConnectionMode(ConnectionMode.OWN);
         confirmedByHand.setPurchaseRef("ref-1");
         confirmedByHand.addEvent(new Event(EventType.action, "DELIVERY_ORDERED_MANUALLY", LocalDateTime.of(2026, 12, 1, 10, 0)));
-        Delivery platform = new Delivery("store-1", "ZK/1", "Acme");
-        platform.setConnectionMode(ConnectionMode.GLOBAL);
+        Delivery platformThroughApi = new Delivery("store-1", "ZK/1", "Acme");
+        platformThroughApi.setConnectionMode(ConnectionMode.GLOBAL);
+        platformThroughApi.setPurchaseRef("ref-1");
+        Delivery platformByHand = new Delivery("store-1", "ZK/1", "Acme");
+        platformByHand.setConnectionMode(ConnectionMode.GLOBAL);
 
         // when / then
         assertTrue(outside.canChangeExternalDeliveryId());
         assertFalse(invoiced.canChangeExternalDeliveryId());
         assertFalse(throughApi.canChangeExternalDeliveryId());
         assertFalse(confirmedByHand.canChangeExternalDeliveryId());
-        assertFalse(platform.canChangeExternalDeliveryId());
+        assertFalse(platformThroughApi.canChangeExternalDeliveryId());
+        assertTrue(platformByHand.canChangeExternalDeliveryId());
     }
 
     @Test

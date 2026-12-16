@@ -604,13 +604,8 @@ public class Delivery {
     }
 
     @DynamoDBIgnore
-    public boolean isOrderedThroughIntegration() {
-        return connectionMode == ConnectionMode.GLOBAL || purchaseRef != null;
-    }
-
-    @DynamoDBIgnore
     public boolean canChangeExternalDeliveryId() {
-        return !isOrderedThroughIntegration() && !invoiced;
+        return purchaseRef == null && !invoiced;
     }
 
     @DynamoDBIgnore
