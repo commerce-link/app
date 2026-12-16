@@ -769,6 +769,11 @@ public class Store {
     }
 
     @DynamoDBIgnore
+    public boolean allocatesOrdersToSuppliersAutomatically() {
+        return getSupplierConnections().stream().anyMatch(StoreSupplierConnection::allocatesOrdersAutomatically);
+    }
+
+    @DynamoDBIgnore
     public List<String> supplierNames(ConnectionMode mode, SupplierScope scope) {
         return supplierNamesMatching(connection -> connection.getMode() == mode && scope.includes(connection));
     }

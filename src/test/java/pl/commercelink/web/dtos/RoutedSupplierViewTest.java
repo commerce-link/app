@@ -101,4 +101,49 @@ class RoutedSupplierViewTest {
         assertThat(view.supplierName()).isEqualTo("Kosatec B2B");
         assertThat(view.providerType()).isEqualTo("Kosatec");
     }
+
+    @Test
+    @DisplayName("a supplier left out of the fulfilment queue but allocated to automatically is not unavailable")
+    void supplierOnlyTheAutomatOrdersFromIsAvailable() {
+        // given
+        StoreSupplierConnection acme = new StoreSupplierConnection("Acme", ConnectionMode.OWN, false, false);
+        acme.setExternalSupplierId("2");
+        acme.setAutomatedOrderAllocation(true);
+
+        // when
+        RoutedSupplierView view = RoutedSupplierView.from(order("2"), storeWith(acme));
+
+        // then
+        assertThat(view.isUnavailable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a supplier neither the queue nor the automat orders from is unavailable")
+    void supplierNothingOrdersFromIsUnavailable() {
+        // given
+        StoreSupplierConnection acme = new StoreSupplierConnection("Acme", ConnectionMode.OWN, false, false);
+        acme.setExternalSupplierId("2");
+
+        // when
+        RoutedSupplierView view = RoutedSupplierView.from(order("2"), storeWith(acme));
+
+        // then
+        assertThat(view.isUnavailable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a disabled supplier is unavailable even with automated allocation on")
+    void disabledSupplierIsUnavailable() {
+        // given
+        StoreSupplierConnection acme = new StoreSupplierConnection("Acme", ConnectionMode.OWN, false, false);
+        acme.setExternalSupplierId("2");
+        acme.setAutomatedOrderAllocation(true);
+        acme.setEnabled(false);
+
+        // when
+        RoutedSupplierView view = RoutedSupplierView.from(order("2"), storeWith(acme));
+
+        // then
+        assertThat(view.isUnavailable()).isTrue();
+    }
 }

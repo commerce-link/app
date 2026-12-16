@@ -139,7 +139,7 @@ class CategoryDefinitionsTest {
 
         // when
         CategoryDefinition created = definitions.create(catalog, new CategoryDefinitions.Basics(
-                "CPU", 0, List.of(), CategoryDefinitionType.Managed, 1, false, false, true, List.of()));
+                "CPU", 0, List.of(), CategoryDefinitionType.Managed, 1, false, false, true, List.of(), false));
 
         // then
         assertThat(afterBasics.getCategories()).extracting(CategoryDefinition::getCategoryId)
@@ -167,7 +167,7 @@ class CategoryDefinitionsTest {
     void savedChangesOfACategoryDropTheStoresCatalogPlacement() {
         // given
         CategoryDefinitions.Basics basics = new CategoryDefinitions.Basics("Karty graficzne", 0, List.of("pim-gpu"),
-                CategoryDefinitionType.Managed, 3, false, false, false, List.of());
+                CategoryDefinitionType.Managed, 3, false, false, false, List.of(), false);
 
         // when
         definitions.create(catalog, basics);
@@ -207,7 +207,7 @@ class CategoryDefinitionsTest {
     void createUsesTheDefaultPricingAndTheNextSequenceNumber() {
         // when
         CategoryDefinition created = definitions.create(catalog, new CategoryDefinitions.Basics(
-                "CPU", 0, List.of("pim-cpu"), CategoryDefinitionType.Managed, 1, false, false, true, List.of()));
+                "CPU", 0, List.of("pim-cpu"), CategoryDefinitionType.Managed, 1, false, false, true, List.of(), false));
 
         // then
         assertThat(created.getCategoryId()).isNotBlank();
@@ -225,7 +225,7 @@ class CategoryDefinitionsTest {
     void saveBasicsLeavesPricingMarketplacesAndFiltersUntouched() {
         // when
         definitions.saveBasics(catalog, gpu, new CategoryDefinitions.Basics(
-                "Karty graficzne", 5, List.of("pim-gpu"), CategoryDefinitionType.Managed, 3, true, false, false, List.of("RTX 5060", "", "RTX 5070", "RTX 5060")), List.of());
+                "Karty graficzne", 5, List.of("pim-gpu"), CategoryDefinitionType.Managed, 3, true, false, false, List.of("RTX 5060", "", "RTX 5070", "RTX 5060"), false), List.of());
 
         // then
         assertThat(gpu.getName()).isEqualTo("Karty graficzne");
@@ -246,7 +246,7 @@ class CategoryDefinitionsTest {
     void changingTheTypeStampsTypeChangedAt() {
         // when
         definitions.saveBasics(catalog, gpu, new CategoryDefinitions.Basics(
-                "GPU", 1, List.of(), CategoryDefinitionType.Dynamic, 1, false, false, true, List.of()), List.of());
+                "GPU", 1, List.of(), CategoryDefinitionType.Dynamic, 1, false, false, true, List.of(), false), List.of());
 
         // then
         assertThat(gpu.getType()).isEqualTo(CategoryDefinitionType.Dynamic);
@@ -500,7 +500,7 @@ class CategoryDefinitionsTest {
     void turningAManagedCategoryDynamicStoresNoProducts() {
         // when
         CategoryDefinitions.BasicsSaved saved = definitions.saveBasics(catalog, gpu, new CategoryDefinitions.Basics(
-                "GPU", 1, List.of("pim-gpu"), CategoryDefinitionType.Dynamic, 1, false, false, true, List.of()),
+                "GPU", 1, List.of("pim-gpu"), CategoryDefinitionType.Dynamic, 1, false, false, true, List.of(), false),
                 List.of(candidate("pim-1", "5900000000001")));
 
         // then
@@ -511,7 +511,7 @@ class CategoryDefinitionsTest {
 
     private static CategoryDefinitions.Basics managedBasics() {
         return new CategoryDefinitions.Basics("GPU", 1, List.of("pim-gpu"), CategoryDefinitionType.Managed, 1, false,
-                false, true, List.of());
+                false, true, List.of(), false);
     }
 
     private ManagedCategoryProducts.Candidate candidate(String pimId, String ean) {

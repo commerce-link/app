@@ -99,7 +99,7 @@ class ManualSupplierServiceTest {
 
         // when
         ManualSupplierService.Result result = service.applySelections("store-1", List.of(
-                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, null, "warehouse", null)));
+                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, false, null, "warehouse", null)));
 
         // then
         assertEquals("store.supplier.connection.error.label.reserved", result.messageCode());
@@ -115,14 +115,14 @@ class ManualSupplierServiceTest {
 
         // when
         service.applySelections("store-1", List.of(
-                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", false, true, true, null, null, "  HURT-A  ")));
+                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", false, true, true, false, null, null, "  HURT-A  ")));
 
         // then
         assertEquals("HURT-A", connection.getBillingShortcut());
 
         // when -- a blank submission clears the shortcut instead of storing whitespace
         service.applySelections("store-1", List.of(
-                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", false, true, true, null, null, "   ")));
+                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", false, true, true, false, null, null, "   ")));
 
         // then
         assertEquals(null, connection.getBillingShortcut());
@@ -202,7 +202,7 @@ class ManualSupplierServiceTest {
         when(storesRepository.findById("store-1")).thenReturn(store);
         lenient().when(storeFeedRepository.canRead("store-1", "manual:Hurtownia A", "csv")).thenReturn(true);
         ManualSupplierService.ManualSelection selection =
-                new ManualSupplierService.ManualSelection("manual:Hurtownia A", false, false, true, " 2 ", null, null);
+                new ManualSupplierService.ManualSelection("manual:Hurtownia A", false, false, true, false, " 2 ", null, null);
 
         // when
         service.applySelections("store-1", List.of(selection));
@@ -223,7 +223,7 @@ class ManualSupplierServiceTest {
         when(storesRepository.findById("store-1")).thenReturn(store);
         when(storeFeedRepository.canRead("store-1", "manual:Hurtownia A", "csv")).thenReturn(false);
         ManualSupplierService.ManualSelection selection =
-                new ManualSupplierService.ManualSelection("manual:Hurtownia A", true, true, true, null, null, null);
+                new ManualSupplierService.ManualSelection("manual:Hurtownia A", true, true, true, false, null, null, null);
 
         // when
         service.applySelections("store-1", List.of(selection));
@@ -241,7 +241,7 @@ class ManualSupplierServiceTest {
         when(storesRepository.findById("store-1")).thenReturn(store);
         when(storeFeedRepository.canRead("store-1", "manual:Hurtownia A", "csv")).thenReturn(true);
         ManualSupplierService.ManualSelection selection =
-                new ManualSupplierService.ManualSelection("manual:Hurtownia A", true, true, true, null, null, null);
+                new ManualSupplierService.ManualSelection("manual:Hurtownia A", true, true, true, false, null, null, null);
 
         // when
         service.applySelections("store-1", List.of(selection));
@@ -263,7 +263,7 @@ class ManualSupplierServiceTest {
 
         // when
         service.applySelections("store-1", List.of(
-                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, null, "Nowa", null)));
+                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, false, null, "Nowa", null)));
 
         // then
         assertEquals("Nowa", connection.getLabel());
@@ -301,7 +301,7 @@ class ManualSupplierServiceTest {
 
         // when
         ManualSupplierService.Result result = service.applySelections("store-1", List.of(
-                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, null, "   ", null)));
+                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, false, null, "   ", null)));
 
         // then -- nothing is written and the caller learns why
         assertFalse(result.ok());
@@ -322,7 +322,7 @@ class ManualSupplierServiceTest {
 
         // when
         ManualSupplierService.Result result = service.applySelections("store-1", List.of(
-                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, null, "hurtownia a", null)));
+                new ManualSupplierService.ManualSelection("manual-k7f3a9c2", true, true, true, false, null, "hurtownia a", null)));
 
         // then
         assertFalse(result.ok());
@@ -403,7 +403,7 @@ class ManualSupplierServiceTest {
 
         // when
         service.applySelections("store-1",
-                List.of(new ManualSupplierService.ManualSelection("manual:Hurtownia A", true, true, true, null, null, null)));
+                List.of(new ManualSupplierService.ManualSelection("manual:Hurtownia A", true, true, true, false, null, null, null)));
 
         // then
         verify(storeInventoryCache).evict("store-1");

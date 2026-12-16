@@ -6,6 +6,7 @@ import java.util.List;
  * The pricing of the production category "Monitory" (catalog "Akcesoria", Automatic), read on 2026-09-23: eleven price
  * definitions in the stored order. "Ultra Premium" and "Premium" repeat, one row per (label, price threshold) rule, with
  * the same price parameters in every row of a group; "Default" is not repeated.
+ * Kept as the example of a category saved while a group's name could repeat: names are unique in a category now.
  */
 public final class MonitoryPricingFixture {
 

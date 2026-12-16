@@ -12,7 +12,8 @@ public record RoutedSupplierView(
         String providerType,
         String modeKey,
         boolean enabled,
-        boolean includeInFulfilment
+        boolean includeInFulfilment,
+        boolean automatedOrderAllocation
 ) {
 
     public static RoutedSupplierView from(Order order, Store store) {
@@ -34,11 +35,17 @@ public record RoutedSupplierView(
                 SupplierIdentity.typeOf(connection.getSupplierName()),
                 "inventory.provider." + connection.getMode().name().toLowerCase(),
                 connection.isEnabled(),
-                connection.isIncludeInFulfilment());
+                connection.isIncludeInFulfilment(),
+                connection.isAutomatedOrderAllocation());
     }
 
     private static RoutedSupplierView unmatched(String externalSupplierId) {
-        return new RoutedSupplierView(externalSupplierId, null, null, null, false, false);
+        return new RoutedSupplierView(externalSupplierId, null, null, null, false, false, false);
+    }
+
+    /** Nothing can order from it: disabled, or left out of both the fulfilment queue and the automated allocation. */
+    public boolean isUnavailable() {
+        return !enabled || (!includeInFulfilment && !automatedOrderAllocation);
     }
 
     public boolean isMatched() {

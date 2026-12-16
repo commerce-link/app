@@ -29,6 +29,7 @@ public class CategoryBasicsForm {
     private String maxQty = "1";
     private boolean requiredDuringOrder;
     private boolean includedInDeliverySuggestions;
+    private boolean includedInAutomatedSupplierAllocation;
     // An unticked checkbox is absent from the POST, so a bound form must read as "protection off" unless the box came back.
     private boolean deletionProtection;
     private List<String> labels = new ArrayList<>();
@@ -51,6 +52,7 @@ public class CategoryBasicsForm {
         form.maxQty = String.valueOf(category.getMaxQty());
         form.requiredDuringOrder = category.isRequiredDuringOrder();
         form.includedInDeliverySuggestions = category.isIncludedInDeliverySuggestions();
+        form.includedInAutomatedSupplierAllocation = category.isIncludedInAutomatedSupplierAllocation();
         form.deletionProtection = category.isDeletionProtection();
         form.labels = new ArrayList<>(category.getGroupingOrder());
         return form;
@@ -104,7 +106,9 @@ public class CategoryBasicsForm {
     public CategoryDefinitions.Basics toBasics() {
         return new CategoryDefinitions.Basics(name.trim(), FormNumbers.integer(sequenceNumber).orElse(0), pimCategoryIds,
                 parseType().orElseThrow(), FormNumbers.integer(maxQty).orElse(1), requiredDuringOrder,
-                includedInDeliverySuggestions, deletionProtection, cleanLabels());
+                includedInDeliverySuggestions, deletionProtection, cleanLabels(),
+                // an automatic category has no products of its own to take a minimal profit from
+                isManaged() && includedInAutomatedSupplierAllocation);
     }
 
     public boolean isDynamic() {

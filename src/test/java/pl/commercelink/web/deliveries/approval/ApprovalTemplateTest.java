@@ -188,7 +188,7 @@ class ApprovalTemplateTest {
         // given
         Map<String, Object> variables = warehouse(addresses());
         variables.put("routedOrders", List.of(new pl.commercelink.web.dtos.RoutedOrderView("dd0e0012",
-                new pl.commercelink.web.dtos.RoutedSupplierView("77", "AcmeB", "OWN", "inventory.provider.own", true, true))));
+                new pl.commercelink.web.dtos.RoutedSupplierView("77", "AcmeB", "OWN", "inventory.provider.own", true, true, false))));
         variables.put("orderOptionsError", "timeout");
 
         // when
@@ -234,7 +234,7 @@ class ApprovalTemplateTest {
         // given
         Map<String, Object> variables = warehouse(addresses());
         variables.put("routedOrders", List.of(new pl.commercelink.web.dtos.RoutedOrderView("dd0e0013",
-                new pl.commercelink.web.dtos.RoutedSupplierView("999", null, null, null, false, false))));
+                new pl.commercelink.web.dtos.RoutedSupplierView("999", null, null, null, false, false, false))));
 
         // when
         String html = render("deliveries/approval", variables);

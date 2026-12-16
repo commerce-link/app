@@ -3,37 +3,37 @@ package pl.commercelink.orders.fulfilment;
 import org.springframework.stereotype.Component;
 import pl.commercelink.inventory.Inventory;
 import pl.commercelink.inventory.supplier.SupplierRegistry;
-import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrderLifecycle;
 import pl.commercelink.orders.OrdersRepository;
-import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.warehouse.WarehouseFulfilmentService;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+/** The warehouse step of the automated fulfilment, run by {@link AutomatedFulfilment}. */
 @Component
 public class AutomatedOrderFulfilment extends OrderFulfilment {
 
     private final Inventory inventory;
-    private final StoresRepository storesRepository;
 
-    public AutomatedOrderFulfilment(Inventory inventory, OrdersRepository ordersRepository, OrderLifecycle orderLifecycle, OrderItemsRepository orderItemsRepository, WarehouseFulfilmentService warehouseFulfilmentService, StoresRepository storesRepository) {
+    public AutomatedOrderFulfilment(Inventory inventory, OrdersRepository ordersRepository, OrderLifecycle orderLifecycle, OrderItemsRepository orderItemsRepository, WarehouseFulfilmentService warehouseFulfilmentService) {
         super(ordersRepository, orderItemsRepository, orderLifecycle, warehouseFulfilmentService);
 
         this.inventory = inventory;
-        this.storesRepository = storesRepository;
     }
 
-    public void run(String storeId, List<OrderItem> orderItems) {
+    /** Returns the given items as the warehouse left them, the unreserved rest of a partly reserved item included. */
+    List<OrderItem> run(String storeId, ExternalSupplierBinding binding, List<OrderItem> orderItems) {
         FulfilmentGroupsGenerator generator = FulfilmentGroupsGenerator.builder()
                 .withInventory(inventory.withWarehouseDataOnly(storeId))
                 .withAcceptedSupplier(SupplierRegistry.WAREHOUSE)
-                .withCandidateFilter(ExternalSupplierBinding.of(storesRepository.findById(storeId), ordersOf(storeId, orderItems)))
+                .withCandidateFilter(binding)
                 .build();
 
         List<FulfilmentItem> fulfilmentItems = generator.run(orderItems);
@@ -44,16 +44,10 @@ public class AutomatedOrderFulfilment extends OrderFulfilment {
                 .map(Optional::get)
                 .collect(Collectors.toList());
 
-        super.commit(storeId, acceptedOrderItems);
-    }
-
-    private List<Order> ordersOf(String storeId, List<OrderItem> orderItems) {
-        return orderItems.stream()
-                .map(OrderItem::getOrderId)
-                .distinct()
-                .map(orderId -> ordersRepository.findById(storeId, orderId))
-                .filter(Objects::nonNull)
-                .toList();
+        Map<String, OrderItem> byItemId = new LinkedHashMap<>();
+        orderItems.forEach(item -> byItemId.put(item.getItemId(), item));
+        super.commit(storeId, acceptedOrderItems).forEach(item -> byItemId.put(item.getItemId(), item));
+        return new ArrayList<>(byItemId.values());
     }
 
 }

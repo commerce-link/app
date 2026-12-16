@@ -218,7 +218,8 @@ class SupplierConnections {
         }
         ManualSupplierService.Result applied = manualSupplierService.applySelections(storeId, List.of(
                 new ManualSupplierService.ManualSelection(identity, form.isEnabled(), form.isIncludeInPricing(),
-                        form.isIncludeInFulfilment(), form.getExternalSupplierId(), form.getLabel(), form.getBillingShortcut())));
+                        form.isIncludeInFulfilment(), form.isAutomatedOrderAllocation(), form.getExternalSupplierId(),
+                        form.getLabel(), form.getBillingShortcut())));
         return applied.ok() ? null : applied;
     }
 

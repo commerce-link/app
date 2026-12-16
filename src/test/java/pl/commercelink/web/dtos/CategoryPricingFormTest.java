@@ -83,53 +83,33 @@ class CategoryPricingFormTest {
     }
 
     @Test
-    void theSameRuleOfOneGroupTwiceIsAnErrorAndTheMultiplierMustBePositive() {
-        // given
+    void aGroupNameRepeatedInTheCategoryIsAnErrorAndTheMultiplierMustBePositive() {
+        // given: the same name in another spelling, with another rule and the same parameters
         CategoryPricingForm form = valid();
         form.getGroups().get(1).setMultiplier("0");
         form.setGroups(List.of(form.getGroups().get(0), form.getGroups().get(1),
-                group(" premium ", "1,08", " rtx 5070 ", "2500")));
+                group(" premium ", "1,08", "RTX 5080", "3000")));
 
         // when
         Map<String, String> errors = form.validate(group -> 0);
 
         // then
-        assertThat(errors).containsEntry("group-2-name", "catalog.category.pricing.group.duplicate")
+        assertThat(errors).containsOnlyKeys("group-1-multiplier", "group-2-name")
+                .containsEntry("group-2-name", "catalog.category.pricing.group.duplicate")
                 .containsEntry("group-1-multiplier", "catalog.category.pricing.multiplier.invalid");
     }
 
-    /**
-     * NEW-1: on production one group is several rules ("Ultra Premium" for six label and price pairs). Rows of one
-     * name are one group as long as their rules differ; the price is taken from the first row of the name.
-     */
     @Test
-    void sameGroupWithDifferentLabelRulesIsAccepted() {
+    void groupsOfDifferentNamesAreSavedUnderTheirTrimmedNames() {
         // given
         CategoryPricingForm form = valid();
         form.setGroups(List.of(form.getGroups().get(0), form.getGroups().get(1),
-                group("Premium", "1.08", "RTX 5080", "2 500,00"), group("PREMIUM ", "1,08", "RTX 5070", "3000")));
-
-        // when
-        Map<String, String> errors = form.validate(group -> 0);
-
-        // then
-        assertThat(errors).isEmpty();
-        assertThat(form.toGroups()).extracting(PriceDefinition::getPricingGroup)
-                .containsExactly("Default", "Premium", "Premium", "Premium");
-    }
-
-    /** One group is stored under one spelling: the later rows take the name of the first row of their group. */
-    @Test
-    void theRowsOfOneGroupAreSavedUnderTheSpellingOfItsFirstRow() {
-        // given
-        CategoryPricingForm form = valid();
-        form.setGroups(List.of(form.getGroups().get(0), form.getGroups().get(1),
-                group(" PREMIUM ", "1,08", "RTX 5080", "2500"), group("premium  ", "1,08", "RTX 5090", "3000")));
+                group(" Premium Plus ", "1,10", "RTX 5080", "3000")));
 
         // when / then
         assertThat(form.validate(group -> 0)).isEmpty();
         assertThat(form.toGroups()).extracting(PriceDefinition::getPricingGroup)
-                .containsExactly("Default", "Premium", "Premium", "Premium");
+                .containsExactly("Default", "Premium", "Premium Plus");
     }
 
     @Test
@@ -139,82 +119,20 @@ class CategoryPricingFormTest {
         assertThat(CategoryPricingForm.groupKey(null)).isEmpty();
     }
 
-    /** Only the first row of a name prices anything, so a row with other parameters would be silently ignored. */
+    /** A category saved while names could repeat shows every row and is refused at each repeated one until renamed. */
     @Test
-    void sameGroupWithDifferentMultipliersIsRejected() {
-        // given
-        CategoryPricingForm form = valid();
-        form.setGroups(List.of(form.getGroups().get(0), form.getGroups().get(1),
-                group("Premium", "1,10", "RTX 5080", "2500")));
-
-        // when
-        Map<String, String> errors = form.validate(group -> 0);
-
-        // then
-        assertThat(errors).containsOnlyKeys("group-2-multiplier")
-                .containsEntry("group-2-multiplier", CategoryPricingForm.PARAMETERS_DIFFER);
-        assertThat(form.errorArguments("group-2-multiplier")).containsExactly("Premium", "3", "2");
-        assertThat(form.errorArguments("group-1-multiplier")).isEmpty();
-    }
-
-    /** The error stands at the first parameter that differs, so the summary link lands on the value to change. */
-    @Test
-    void theErrorOfDifferentParametersStandsAtTheFirstOneThatDiffers() {
-        // given
-        CategoryPricingForm form = valid();
-        CategoryPricingForm.PriceGroupForm other = group("Premium", "1,080", "RTX 5080", "2500");
-        other.setMedium("11");
-        other.setLow("21");
-        form.setGroups(List.of(form.getGroups().get(0), form.getGroups().get(1), other));
-
-        // when
-        Map<String, String> errors = form.validate(group -> 0);
-
-        // then
-        assertThat(errors).containsOnlyKeys("group-2-low");
-    }
-
-    /** A row whose parameter is mistyped says so at the field; comparing it with its group would only repeat that. */
-    @Test
-    void aMistypedParameterIsNotComparedWithTheGroup() {
-        // given
-        CategoryPricingForm form = valid();
-        CategoryPricingForm.PriceGroupForm other = group("Premium", "1,08", "RTX 5080", "2500");
-        other.setMinProfit("abc");
-        form.setGroups(List.of(form.getGroups().get(0), form.getGroups().get(1), other));
-
-        // when / then
-        assertThat(form.validate(group -> 0)).containsOnlyKeys("group-2-minProfit")
-                .containsEntry("group-2-minProfit", "catalog.category.pricing.amount.invalid");
-    }
-
-    /** The eleven definitions of production "Monitory" pass the check and come back as they were, in the same order. */
-    @Test
-    void theProductionMonitoryPricingSavesUnchanged() {
-        // given
-        CategoryDefinition monitory = MonitoryPricingFixture.monitory();
-        List<PriceDefinition> stored = MonitoryPricingFixture.definitions();
-
-        // when
-        CategoryPricingForm form = CategoryPricingForm.from(monitory);
-        Map<String, String> errors = form.validate(group -> 0);
-        // what CategoryDefinitions.Pricing.applyTo does with the groups of the form
-        monitory.setPriceDefinitions(form.toPricing().groups());
-
-        // then
-        assertThat(errors).isEmpty();
-        assertThat(monitory.getPriceDefinitions()).usingRecursiveFieldByFieldElementComparator().containsExactlyElementsOf(stored);
-    }
-
-    /** The rows of a repeated group are marked on the page, all of them, wherever they stand in the list. */
-    @Test
-    void theRowsOfARepeatedGroupAreMarked() {
+    void aCategorySavedWithRepeatedNamesIsRefusedAtEveryRepeatedRow() {
         // given
         CategoryPricingForm form = CategoryPricingForm.from(MonitoryPricingFixture.monitory());
 
-        // when / then
-        assertThat(form.getGroups()).extracting(form::repeatsAGroup)
-                .containsExactly(false, true, true, true, true, true, true, true, true, true, true);
+        // when
+        Map<String, String> errors = form.validate(group -> 0);
+
+        // then: Default, then six "Ultra Premium" and four "Premium", the first row of each name accepted
+        assertThat(form.getGroups()).hasSize(11);
+        assertThat(errors).containsOnlyKeys("group-2-name", "group-3-name", "group-4-name", "group-5-name",
+                "group-6-name", "group-8-name", "group-9-name", "group-10-name");
+        assertThat(errors.values()).containsOnly("catalog.category.pricing.group.duplicate");
     }
 
     /** RF-2: a multiplier of three decimals survives a save of the page that does not touch it. */

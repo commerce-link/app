@@ -135,7 +135,7 @@ class CategoryDefinitionsRetryTest {
 
         // when
         CategoryDefinitions.BasicsSaved saved = definitions.saveBasics(catalog, gpu, new CategoryDefinitions.Basics(
-                "GPU", 1, List.of("pim-gpu"), CategoryDefinitionType.Managed, 1, false, false, false, List.of()), list);
+                "GPU", 1, List.of("pim-gpu"), CategoryDefinitionType.Managed, 1, false, false, false, List.of(), false), list);
 
         // then
         assertThat(saved).isEqualTo(CategoryDefinitions.BasicsSaved.UNCHANGED);

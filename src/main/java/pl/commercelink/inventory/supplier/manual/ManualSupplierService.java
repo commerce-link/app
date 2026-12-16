@@ -51,8 +51,8 @@ public class ManualSupplierService {
     }
 
     public record ManualSelection(String identity, boolean enabled, boolean includeInPricing,
-                                  boolean includeInFulfilment, String externalSupplierId, String label,
-                                  String billingShortcut) {
+                                  boolean includeInFulfilment, boolean automatedOrderAllocation,
+                                  String externalSupplierId, String label, String billingShortcut) {
     }
 
     public Result create(String storeId, String label) {
@@ -181,6 +181,7 @@ public class ManualSupplierService {
                     connection.setEnabled(selection.enabled() && hasFeed);
                     connection.setIncludeInPricing(selection.includeInPricing());
                     connection.setIncludeInFulfilment(selection.includeInFulfilment());
+                    connection.setAutomatedOrderAllocation(selection.automatedOrderAllocation());
                     connection.setExternalSupplierId(StringUtils.trimToNull(selection.externalSupplierId()));
                     connection.setBillingShortcut(StringUtils.trimToNull(selection.billingShortcut()));
                     String label = submittedLabel(selection);

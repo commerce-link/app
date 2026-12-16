@@ -23,6 +23,9 @@ public class StoreSupplierConnection {
     @DynamoDBAttribute(attributeName = "enabled")
     private boolean enabled = true;
 
+    @DynamoDBAttribute(attributeName = "automatedOrderAllocation")
+    private boolean automatedOrderAllocation = false;
+
     @DynamoDBAttribute(attributeName = "externalSupplierId")
     private String externalSupplierId;
     @DynamoDBAttribute(attributeName = "feedSchedule")
@@ -87,6 +90,20 @@ public class StoreSupplierConnection {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isAutomatedOrderAllocation() {
+        return automatedOrderAllocation;
+    }
+
+    public void setAutomatedOrderAllocation(boolean automatedOrderAllocation) {
+        this.automatedOrderAllocation = automatedOrderAllocation;
+    }
+
+    // Independent of includeInFulfilment by the owner's decision (2026-12-09): a supplier left out of the manual
+    // fulfilment can still be the one new orders are allocated to.
+    public boolean allocatesOrdersAutomatically() {
+        return enabled && automatedOrderAllocation;
     }
 
     public String getExternalSupplierId() {

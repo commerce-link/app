@@ -1,6 +1,7 @@
 package pl.commercelink.orders;
 
 import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
+import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapperConfig;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBQueryExpression;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBScanExpression;
 import com.amazonaws.services.dynamodbv2.model.AttributeValue;
@@ -40,6 +41,12 @@ public class OrdersRepository extends DynamoDbRepository<Order> {
 
     public Order findById(String storeId, String orderId) {
         return dynamoDBMapper.load(Order.class, storeId, orderId);
+    }
+
+    /** The order as every write acknowledged before this call left it. */
+    public Order findByIdConsistently(String storeId, String orderId) {
+        return dynamoDBMapper.load(Order.class, storeId, orderId,
+                DynamoDBMapperConfig.ConsistentReads.CONSISTENT.config());
     }
 
     /** The store's orders with these ids, read in batches of 100 keys; ids not in the store are absent. */

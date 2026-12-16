@@ -190,4 +190,20 @@ class CategoryBasicsFormTest {
         assertThat(form.getDynamicProducts()).isNull();
         assertThat(form.storesDynamicProducts()).isFalse();
     }
+
+    @Test
+    void theSupplierAllocationFlagIsKeptForAManualCategoryOnly() {
+        // given
+        CategoryBasicsForm manual = valid();
+        manual.setType("Managed");
+        manual.setIncludedInAutomatedSupplierAllocation(true);
+        CategoryBasicsForm automatic = valid();
+        automatic.setType("Dynamic");
+        automatic.setIncludedInAutomatedSupplierAllocation(true);
+
+        // when / then
+        assertThat(manual.toBasics().includedInAutomatedSupplierAllocation()).isTrue();
+        assertThat(automatic.toBasics().includedInAutomatedSupplierAllocation()).isFalse();
+        assertThat(valid().toBasics().includedInAutomatedSupplierAllocation()).isFalse();
+    }
 }

@@ -38,7 +38,7 @@
             <span th:if="${h.externalOrderId() != null}" th:text="#{order.page.meta.external(${h.externalOrderId()})}"></span>
             <span th:if="${h.routedSupplier() != null and h.routedSupplier().isMatched()}">
                 <span th:text="#{order.page.meta.routed(${h.routedSupplier().supplierName()})}"></span>
-                <span th:if="${!h.routedSupplier().enabled() or !h.routedSupplier().includeInFulfilment()}"
+                <span th:if="${h.routedSupplier().isUnavailable()}"
                       class="cl-status is-warn" th:text="#{order.page.meta.routed.unavailable}"></span>
             </span>
             <span th:if="${h.routedSupplier() != null and !h.routedSupplier().isMatched()}" class="cl-status is-bad"

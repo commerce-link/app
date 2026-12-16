@@ -128,4 +128,19 @@ class SupplierSettingsFormTest {
         assertThat(selection.isIncludeInPricing()).isTrue();
         assertThat(selection.isIncludeInFulfilment()).isFalse();
     }
+
+    @Test
+    void automatedOrderAllocationIsOffForANewSupplierAndCarriedToTheSelection() {
+        // given
+        SupplierSettingsForm form = SupplierSettingsForm.newSupplier("Acme");
+        boolean initially = form.isAutomatedOrderAllocation();
+        form.setAutomatedOrderAllocation(true);
+
+        // when
+        SupplierSelectionForm selection = form.toSelection(null);
+
+        // then
+        assertThat(initially).isFalse();
+        assertThat(selection.isAutomatedOrderAllocation()).isTrue();
+    }
 }
