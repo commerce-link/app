@@ -433,6 +433,55 @@ class DeliveriesManagerTest {
         return allocation;
     }
 
+    @Test
+    void changeExternalDeliveryIdSavesTheTrimmedNumber() {
+        // given
+        Delivery existing = deliveryWith(ORIGINAL_DELIVERY_DATE);
+        existing.setExternalDeliveryId("ZK/1");
+        when(deliveriesRepository.findById(STORE_ID, DELIVERY_ID)).thenReturn(existing);
+
+        // when
+        var result = deliveriesManager.changeExternalDeliveryId(STORE_ID, DELIVERY_ID, "  ZK/2  ");
+
+        // then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(existing.getExternalDeliveryId()).isEqualTo("ZK/2");
+        verify(deliveriesRepository).save(existing);
+    }
+
+    @Test
+    void changeExternalDeliveryIdRefusesADeliveryWithAnInvoice() {
+        // given
+        Delivery existing = deliveryWith(ORIGINAL_DELIVERY_DATE);
+        existing.setExternalDeliveryId("ZK/1");
+        existing.setInvoiced(true);
+        when(deliveriesRepository.findById(STORE_ID, DELIVERY_ID)).thenReturn(existing);
+
+        // when
+        var result = deliveriesManager.changeExternalDeliveryId(STORE_ID, DELIVERY_ID, "ZK/2");
+
+        // then
+        assertThat(result.getMessage()).isEqualTo("deliveries.details.number.error.locked");
+        assertThat(existing.getExternalDeliveryId()).isEqualTo("ZK/1");
+        verify(deliveriesRepository, never()).save(any());
+    }
+
+    @Test
+    void changeExternalDeliveryIdRefusesABlankNumber() {
+        // given
+        Delivery existing = deliveryWith(ORIGINAL_DELIVERY_DATE);
+        existing.setExternalDeliveryId("ZK/1");
+        when(deliveriesRepository.findById(STORE_ID, DELIVERY_ID)).thenReturn(existing);
+
+        // when
+        var result = deliveriesManager.changeExternalDeliveryId(STORE_ID, DELIVERY_ID, "   ");
+
+        // then
+        assertThat(result.getMessage()).isEqualTo("deliveries.details.number.error.blank");
+        assertThat(existing.getExternalDeliveryId()).isEqualTo("ZK/1");
+        verify(deliveriesRepository, never()).save(any());
+    }
+
     private Delivery deliveryWith(LocalDate estimatedDeliveryAt) {
         Delivery d = new Delivery();
         d.setStoreId(STORE_ID);

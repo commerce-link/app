@@ -165,7 +165,7 @@ final class DeliveryCardsFactory {
                 ? "deliveries.history.event.DELIVERY_RECEIVED.dropship" : "deliveries.history.event." + name;
     }
 
-    static SupplierCard supplier(DeliveryPageData data) {
+    static SupplierCard supplier(DeliveryPageData data, DeliveryViewer viewer, DeliveryLinks links) {
         Delivery delivery = data.delivery();
         String externalId = delivery.isOrderPending() ? null : StringUtils.trimToNull(delivery.getExternalDeliveryId());
         String noteKey = delivery.isOrderPending() ? "deliveries.details.supplier.number.pending"
@@ -175,7 +175,8 @@ final class DeliveryCardsFactory {
                 externalId == null ? null : OrderPageModelFactory.safeWebUrl(data.partnerSiteUrl()),
                 delivery.isExternalDeliveryIdProvisional(), noteKey, externalId != null && externalId.length() > 20,
                 StringUtils.trimToNull(delivery.getSupplierOrderChoicesLabel()),
-                StringUtils.trimToNull(delivery.getDeliveryAddress()));
+                StringUtils.trimToNull(delivery.getDeliveryAddress()),
+                DeliveryRules.changeExternalId(viewer, delivery), links.open("number"));
     }
 
     /**

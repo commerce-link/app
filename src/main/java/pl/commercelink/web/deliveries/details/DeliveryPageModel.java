@@ -222,7 +222,8 @@ public record DeliveryPageModel(String deliveryId, String shortId, boolean super
     /** longNumber: a supplier number over 20 characters gets a full-width row that wraps anywhere (P7). */
     public record SupplierCard(String supplierName, String connectionKey, String counterparty, String externalId,
                                String externalIdHref, boolean provisional, String externalIdNoteKey,
-                               boolean longNumber, String orderChoices, String deliveryAddress) {
+                               boolean longNumber, String orderChoices, String deliveryAddress,
+                               ActionState edit, String editHref) {
     }
 
     /** name null: the locator had no answer, the card shows the shipment only. trackingNo, shippedAt: after shipping. */

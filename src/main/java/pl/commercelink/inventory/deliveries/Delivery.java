@@ -604,6 +604,16 @@ public class Delivery {
     }
 
     @DynamoDBIgnore
+    public boolean isOrderedThroughIntegration() {
+        return connectionMode == ConnectionMode.GLOBAL || purchaseRef != null;
+    }
+
+    @DynamoDBIgnore
+    public boolean canChangeExternalDeliveryId() {
+        return !isOrderedThroughIntegration() && !invoiced;
+    }
+
+    @DynamoDBIgnore
     public boolean isTrackingPending() {
         return tracking == null || tracking.isPending();
     }

@@ -26,14 +26,15 @@ public final class DeliveryPageModelFactory {
         DocumentsCard documents = DeliveryCardsFactory.documents(delivery, viewer, links);
         PaymentsCard payments = DeliveryCardsFactory.payments(delivery, viewer, links);
         TermsCard terms = DeliveryCardsFactory.terms(delivery, viewer, links, DeliveryItemsFactory.goodsNet(delivery));
-        String open = openDialog(data, viewer, header, items, documents, payments, terms);
+        SupplierCard supplier = DeliveryCardsFactory.supplier(data, viewer, links);
+        String open = openDialog(data, viewer, header, items, documents, payments, terms, supplier);
         if (open != null && SELECT_ALL.contains(open)) {
             items = DeliveryItemsFactory.items(data, viewer, links, DeliveryItemsFactory.pendingIndexes(delivery));
         }
         return new DeliveryPageModel(delivery.getDeliveryId(), delivery.getShortenedDeliveryId(), viewer.superAdmin(),
                 delivery.isDropship(), DeliveryBackLink.sanitize(viewer.back()), DeliveryBackLink.labelKey(viewer.superAdmin()),
                 links, header, DeliveryHeaderFactory.statusCards(data, viewer, links), items, documents, payments,
-                DeliveryCardsFactory.history(delivery), DeliveryCardsFactory.supplier(data),
+                DeliveryCardsFactory.history(delivery), supplier,
                 DeliveryCardsFactory.consignee(data, links), terms, DeliveryCardsFactory.comment(delivery, viewer, links),
                 DeliveryCardsFactory.dialogs(data, items), open);
     }
@@ -48,7 +49,8 @@ public final class DeliveryPageModelFactory {
     }
 
     private static String openDialog(DeliveryPageData data, DeliveryViewer viewer, Header header, ItemsCard items,
-                                     DocumentsCard documents, PaymentsCard payments, TermsCard terms) {
+                                     DocumentsCard documents, PaymentsCard payments, TermsCard terms,
+                                     SupplierCard supplier) {
         String requested = data.openDialog();
         if (requested == null) {
             return null;
@@ -73,6 +75,7 @@ public final class DeliveryPageModelFactory {
             case "price" -> items.products().stream()
                     .anyMatch(product -> product.changePrice().enabled() && Objects.equals(product.ean(), data.openEan()));
             case "terms", "comment" -> terms.edit().visible();
+            case "number" -> supplier.edit().visible();
             case "invoice" -> documents.link().visible();
             case "complete" -> repairable && !delivery.isAwaitingSupplierConfirmation()
                     && (delivery.isOrderFailed() || delivery.isOrderDispatched());

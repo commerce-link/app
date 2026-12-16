@@ -212,11 +212,35 @@ class DeliveryCardsFactoryTest {
         ownOutside.setConnectionMode(ConnectionMode.OWN);
 
         // when / then
-        assertThat(DeliveryCardsFactory.supplier(data(integration)).connectionKey()).isEqualTo("deliveries.details.supplier.connection.own");
-        assertThat(DeliveryCardsFactory.supplier(data(platform)).connectionKey()).isEqualTo("deliveries.details.supplier.connection.global");
-        assertThat(DeliveryCardsFactory.supplier(data(outside)).connectionKey()).isEqualTo("deliveries.details.supplier.connection.manual");
-        assertThat(DeliveryCardsFactory.supplier(data(confirmedByHand)).connectionKey()).isEqualTo("deliveries.details.supplier.connection.manual");
-        assertThat(DeliveryCardsFactory.supplier(data(ownOutside)).connectionKey()).isEqualTo("deliveries.details.supplier.connection.manual");
+        assertThat(supplierCard(integration, ADMIN).connectionKey()).isEqualTo("deliveries.details.supplier.connection.own");
+        assertThat(supplierCard(platform, ADMIN).connectionKey()).isEqualTo("deliveries.details.supplier.connection.global");
+        assertThat(supplierCard(outside, ADMIN).connectionKey()).isEqualTo("deliveries.details.supplier.connection.manual");
+        assertThat(supplierCard(confirmedByHand, ADMIN).connectionKey()).isEqualTo("deliveries.details.supplier.connection.manual");
+        assertThat(supplierCard(ownOutside, ADMIN).connectionKey()).isEqualTo("deliveries.details.supplier.connection.manual");
+    }
+
+    @Test
+    void theSupplierNumberIsChangedOnADeliveryOrderedOutsideTheSystemUntilItsInvoiceIsLinked() {
+        // given
+        Delivery outside = warehouse();
+        Delivery invoiced = received(warehouse());
+        invoiced.addDocument(new Document("inv-1", "FV/ACME/0412", null, DocumentType.InvoiceVat, LocalDate.of(2026, 10, 2)));
+        Delivery integration = own(warehouse());
+
+        // when
+        DeliveryPageModel.SupplierCard admin = supplierCard(outside, ADMIN);
+
+        // then
+        assertThat(admin.edit().visible()).isTrue();
+        assertThat(admin.editHref()).isEqualTo("/dashboard/deliveries/details?deliveryId=" + DELIVERY_ID + "&open=number#number-dialog");
+        assertThat(supplierCard(outside, SUPER_ADMIN).edit().visible()).isTrue();
+        assertThat(supplierCard(outside, USER).edit().visible()).isFalse();
+        assertThat(supplierCard(invoiced, ADMIN).edit().visible()).isFalse();
+        assertThat(supplierCard(integration, ADMIN).edit().visible()).isFalse();
+    }
+
+    private static DeliveryPageModel.SupplierCard supplierCard(Delivery delivery, DeliveryViewer viewer) {
+        return DeliveryCardsFactory.supplier(data(delivery), viewer, links(viewer, delivery));
     }
 
     @Test
@@ -231,13 +255,13 @@ class DeliveryCardsFactoryTest {
                 List.of(), null, Set.of(), null, null, NOW);
 
         // when
-        DeliveryPageModel.SupplierCard card = DeliveryCardsFactory.supplier(linked);
+        DeliveryPageModel.SupplierCard card = DeliveryCardsFactory.supplier(linked, ADMIN, links(ADMIN, delivery));
 
         // then
         assertThat(card.longNumber()).isTrue();
         assertThat(card.externalIdHref()).isEqualTo("https://partner.example/po/1");
         assertThat(card.counterparty()).isEqualTo("ACME-HURT");
-        assertThat(DeliveryCardsFactory.supplier(script).externalIdHref()).isNull();
+        assertThat(DeliveryCardsFactory.supplier(script, ADMIN, links(ADMIN, delivery)).externalIdHref()).isNull();
     }
 
     @Test

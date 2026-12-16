@@ -265,6 +265,27 @@
         </dialog>
     </th:block>
 
+    <th:block th:if="${page.supplier().edit().visible()}">
+        <dialog class="cl-dialog is-form" id="number-dialog" aria-labelledby="number-dialog-title"
+                th:attr="open=${page.openDialog() == 'number'} ? 'open' : null">
+            <form method="post" th:action="@{${page.links().changeExternalId()}}">
+                <h2 class="cl-dialog-title" id="number-dialog-title" th:text="#{deliveries.details.number.title}"></h2>
+                <div class="cl-dialog-body">
+                    <div class="cl-field">
+                        <label class="cl-label" for="number-value" th:text="#{deliveries.details.supplier.number}"></label>
+                        <input class="cl-input" type="text" id="number-value" name="externalDeliveryId" required autocomplete="off"
+                               th:value="${page.supplier().externalId()}">
+                    </div>
+                    <p class="cl-dialog-effect" th:text="#{deliveries.details.number.effect}"></p>
+                </div>
+                <div class="cl-dialog-actions">
+                    <button type="submit" class="cl-button is-primary" th:text="#{deliveries.details.number.submit}"></button>
+                    <button type="button" class="cl-button" data-cl-dialog-close th:text="#{general.cancel}"></button>
+                </div>
+            </form>
+        </dialog>
+    </th:block>
+
     <th:block th:if="${page.documents().link().visible()}">
         <dialog class="cl-dialog is-form" id="invoice-dialog" aria-labelledby="invoice-dialog-title"
                 th:attr="open=${page.openDialog() == 'invoice'} ? 'open' : null">

@@ -1,5 +1,6 @@
 package pl.commercelink.inventory.deliveries;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import pl.commercelink.orders.FulfilmentStatus;
@@ -9,6 +10,7 @@ import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.orders.event.Event;
 import pl.commercelink.orders.event.EventType;
 import pl.commercelink.orders.notifications.OrderNotificationsEventPublisher;
+import pl.commercelink.starter.util.OperationResult;
 import pl.commercelink.warehouse.builtin.WarehouseAllocationsManager;
 
 import java.time.LocalDate;
@@ -147,6 +149,20 @@ public class DeliveriesManager {
         return Stream.concat(orderAllocations.stream(), warehouseAllocations.stream())
                 .mapToDouble(Allocation::getTotalCost)
                 .sum();
+    }
+
+    public OperationResult<String> changeExternalDeliveryId(String storeId, String deliveryId, String externalDeliveryId) {
+        Delivery delivery = deliveriesRepository.findById(storeId, deliveryId);
+        if (delivery == null || !delivery.canChangeExternalDeliveryId()) {
+            return OperationResult.failure("deliveries.details.number.error.locked");
+        }
+        if (StringUtils.isBlank(externalDeliveryId)) {
+            return OperationResult.failure("deliveries.details.number.error.blank");
+        }
+        delivery.setExternalDeliveryId(externalDeliveryId.trim());
+        delivery.addEvent(new Event(EventType.action, "DELIVERY_UPDATED", LocalDateTime.now()));
+        deliveriesRepository.save(delivery);
+        return OperationResult.success(deliveryId);
     }
 
     public void updateDelivery(Delivery updatedDelivery) {

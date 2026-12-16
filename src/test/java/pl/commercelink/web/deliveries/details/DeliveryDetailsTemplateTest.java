@@ -159,7 +159,20 @@ class DeliveryDetailsTemplateTest {
 
         // then
         assertThat(html).doesNotContain("delivery-more-menu").doesNotContain("data-cl-dialog-open=\"terms-dialog\"")
-                .doesNotContain("data-cl-dialog-open=\"comment-dialog\"");
+                .doesNotContain("data-cl-dialog-open=\"comment-dialog\"").doesNotContain("data-cl-dialog-open=\"number-dialog\"");
+    }
+
+    @Test
+    void theSupplierNumberOfADeliveryOrderedOutsideTheSystemIsChangedInItsDialog() {
+        // when
+        String outside = render(data(warehouse()), ADMIN);
+        String integration = render(data(own(warehouse())), ADMIN);
+
+        // then
+        assertThat(outside).contains("data-cl-dialog-open=\"number-dialog\"")
+                .contains("action=\"/dashboard/deliveries/" + DELIVERY_ID + "/external-id\"")
+                .contains("name=\"externalDeliveryId\"").contains("value=\"MH-2026/0917\"");
+        assertThat(integration).doesNotContain("number-dialog").doesNotContain("/external-id");
     }
 
     @Test

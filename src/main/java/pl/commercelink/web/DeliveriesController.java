@@ -894,6 +894,38 @@ public class DeliveriesController {
         return redirect;
     }
 
+    @PostMapping("/dashboard/deliveries/{deliveryId}/external-id")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String changeExternalDeliveryId(@PathVariable("deliveryId") String deliveryId,
+                                           @RequestParam("externalDeliveryId") String externalDeliveryId,
+                                           RedirectAttributes redirectAttributes, Locale locale) {
+        return handleExternalIdChange(getStoreId(), deliveryId, externalDeliveryId,
+                "redirect:/dashboard/deliveries/details?deliveryId=" + deliveryId, redirectAttributes, locale);
+    }
+
+    @PostMapping("/dashboard/store/{storeId}/deliveries/{deliveryId}/external-id")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String changeExternalDeliveryIdForSuperAdmin(@PathVariable("storeId") String storeId,
+                                                        @PathVariable("deliveryId") String deliveryId,
+                                                        @RequestParam("externalDeliveryId") String externalDeliveryId,
+                                                        RedirectAttributes redirectAttributes, Locale locale) {
+        return handleExternalIdChange(storeId, deliveryId, externalDeliveryId,
+                storeDeliveryDetailsRedirect(storeId, deliveryId), redirectAttributes, locale);
+    }
+
+    private String handleExternalIdChange(String storeId, String deliveryId, String externalDeliveryId, String redirect,
+                                          RedirectAttributes redirectAttributes, Locale locale) {
+        OperationResult<String> result = deliveriesManager.changeExternalDeliveryId(storeId, deliveryId, externalDeliveryId);
+        if (result.isSuccess()) {
+            OrderFlash.saved(redirectAttributes,
+                    messageSource.getMessage("deliveries.details.number.saved", null, locale));
+        } else {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    messageSource.getMessage(result.getMessage(), null, locale));
+        }
+        return redirect;
+    }
+
     @PostMapping("/dashboard/deliveries/{deliveryId}/purchase/force")
     @PreAuthorize("hasRole('ADMIN')")
     public String forcePurchase(@PathVariable("deliveryId") String deliveryId,

@@ -4,7 +4,11 @@
 <!--/* The read-only side column (spec §10): no card is a form; a change goes through a dialog, whose opener leads to the
        page with that dialog open when JavaScript is off. */-->
 <section th:fragment="supplier" class="cl-card" aria-labelledby="supplier-title" th:with="s=${page.supplier()}">
-    <div class="cl-card-head"><h2 class="cl-card-title" id="supplier-title" th:text="#{deliveries.details.supplier.title}"></h2></div>
+    <div class="cl-card-head">
+        <h2 class="cl-card-title" id="supplier-title" th:text="#{deliveries.details.supplier.title}"></h2>
+        <a th:if="${s.edit().visible()}" class="cl-link-button" th:href="@{${s.editHref()}}" data-cl-dialog-open="number-dialog"
+           th:attr="aria-label=#{deliveries.details.supplier.number.edit.label}" th:text="#{deliveries.details.terms.edit}"></a>
+    </div>
     <div class="cl-collapse-body" id="supplier-body">
         <dl class="cl-kv is-column">
             <div><dt th:text="#{deliveries.details.supplier.name}"></dt><dd th:text="${s.supplierName()}"></dd></div>

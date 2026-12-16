@@ -3,8 +3,15 @@ package pl.commercelink.inventory.deliveries;
 import org.junit.jupiter.api.Test;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
+import pl.commercelink.documents.Document;
+import pl.commercelink.documents.DocumentType;
 import pl.commercelink.orders.Payment;
+import pl.commercelink.orders.event.Event;
+import pl.commercelink.orders.event.EventType;
+import pl.commercelink.stores.ConnectionMode;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +36,31 @@ class DeliveryTest {
         assertTrue(delivery.isOrderPending());
         delivery.setOrderStatus(DeliveryOrderStatus.FAILED);
         assertTrue(delivery.isOrderFailed());
+    }
+
+    @Test
+    void theSupplierNumberChangesOnlyOnADeliveryCreatedByHandUntilItsInvoice() {
+        // given
+        Delivery outside = new Delivery("store-1", "ZK/1", "Acme");
+        outside.setConnectionMode(ConnectionMode.MANUAL);
+        Delivery invoiced = new Delivery("store-1", "ZK/1", "Acme");
+        invoiced.addDocument(new Document("inv-1", "FV/1", null, DocumentType.InvoiceVat, LocalDate.of(2026, 12, 1)));
+        Delivery throughApi = new Delivery("store-1", "ZK/1", "Acme");
+        throughApi.setConnectionMode(ConnectionMode.OWN);
+        throughApi.setPurchaseRef("ref-1");
+        Delivery confirmedByHand = new Delivery("store-1", "ZK/1", "Acme");
+        confirmedByHand.setConnectionMode(ConnectionMode.OWN);
+        confirmedByHand.setPurchaseRef("ref-1");
+        confirmedByHand.addEvent(new Event(EventType.action, "DELIVERY_ORDERED_MANUALLY", LocalDateTime.of(2026, 12, 1, 10, 0)));
+        Delivery platform = new Delivery("store-1", "ZK/1", "Acme");
+        platform.setConnectionMode(ConnectionMode.GLOBAL);
+
+        // when / then
+        assertTrue(outside.canChangeExternalDeliveryId());
+        assertFalse(invoiced.canChangeExternalDeliveryId());
+        assertFalse(throughApi.canChangeExternalDeliveryId());
+        assertFalse(confirmedByHand.canChangeExternalDeliveryId());
+        assertFalse(platform.canChangeExternalDeliveryId());
     }
 
     @Test

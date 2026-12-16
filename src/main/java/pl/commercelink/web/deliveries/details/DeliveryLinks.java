@@ -79,6 +79,10 @@ public record DeliveryLinks(boolean superAdmin, String storeId, String deliveryI
         return action("/refresh-order-id");
     }
 
+    public String changeExternalId() {
+        return action("/external-id");
+    }
+
     public String retry() {
         return action("/purchase/retry");
     }

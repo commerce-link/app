@@ -153,6 +153,10 @@ public final class DeliveryRules {
         return delivery.isAwaitingApproval() && !viewer.superAdmin() ? ActionState.off(AWAITING) : ActionState.on();
     }
 
+    public static ActionState changeExternalId(DeliveryViewer viewer, Delivery delivery) {
+        return viewer.manages() && delivery.canChangeExternalDeliveryId() ? ActionState.on() : ActionState.hidden();
+    }
+
     public static ActionState refresh(DeliveryViewer viewer, Delivery delivery) {
         // while the supplier confirms the reservation the number cannot be refreshed - the server refuses it too
         if (!delivery.isExternalDeliveryIdProvisional() || !viewer.manages() || delivery.isAwaitingSupplierConfirmation()) {
