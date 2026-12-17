@@ -21,24 +21,30 @@ import pl.commercelink.starter.secrets.SecretsManager;
 import pl.commercelink.taxonomy.TaxonomyCategoryEnrichment;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Configuration
 public class PimCatalogRegistry {
 
+    // a bulk creation of entries sends thousands of events, and every refresh downloads the whole index
+    private static final Duration EVENT_REFRESH_DELAY = Duration.ofSeconds(60);
+
     private final PimCatalog catalog;
     private final List<SqsMessageListenerContainer<?>> containers = new ArrayList<>();
 
     // One thread: background refreshes never overlap one another. refreshPending is true while a refresh is queued
-    // but not yet started, so a burst of events yields at most one running and one queued refresh. The clone
+    // but not yet started, so requests that pile up yield at most one running and one queued refresh. The clone
     // announcement is the exception: it refreshes on the SQS listener thread (StoreEntryPinning.onCloneAnnounced),
     // so that refresh may run alongside a background one.
     private final ExecutorService refreshExecutor = Executors.newSingleThreadExecutor(runnable -> {
@@ -47,19 +53,25 @@ public class PimCatalogRegistry {
         return thread;
     });
     private final AtomicBoolean refreshPending = new AtomicBoolean(false);
+    // separate from refreshPending, so that the scheduled refresh never waits for the delayed one: PIM's delay of a
+    // clone announcement counts on every instance refreshing every 5 minutes
+    private final AtomicBoolean eventRefreshPending = new AtomicBoolean(false);
     private final ApplicationEventPublisher events;
+    private final Duration eventRefreshDelay;
 
     /** Test seam: wires the entry handlers onto an already built catalog. */
     PimCatalogRegistry(PimCatalog catalog, ProductRepository productRepository,
-                       ProductCatalogRepository productCatalogRepository) {
-        this(catalog, productRepository, productCatalogRepository, event -> { });
+                       ProductCatalogRepository productCatalogRepository, Duration eventRefreshDelay) {
+        this(catalog, productRepository, productCatalogRepository, event -> { }, eventRefreshDelay);
     }
 
     /** Test seam: as above, publishing {@link PimIndexRefreshed} to the given publisher. */
     PimCatalogRegistry(PimCatalog catalog, ProductRepository productRepository,
-                       ProductCatalogRepository productCatalogRepository, ApplicationEventPublisher events) {
+                       ProductCatalogRepository productCatalogRepository, ApplicationEventPublisher events,
+                       Duration eventRefreshDelay) {
         this.catalog = catalog;
         this.events = events;
+        this.eventRefreshDelay = eventRefreshDelay;
         registerEntryHandlers(productRepository, productCatalogRepository);
     }
 
@@ -80,6 +92,7 @@ public class PimCatalogRegistry {
 
         this.catalog = descriptor.create(configuration, Map.of("sqsAsyncClient", sqsAsyncClient));
         this.events = events;
+        this.eventRefreshDelay = EVENT_REFRESH_DELAY;
 
         registerEntryHandlers(productRepository, productCatalogRepository);
 
@@ -110,12 +123,24 @@ public class PimCatalogRegistry {
             storeEntryPinning.onStoreEntryAnnounced(event, catalog);
         }
         // the in-memory index must learn about the entry; only after pinning, so lookups see a consistent state
-        requestRefresh();
+        requestRefreshAfterEvent();
     }
 
     private void onEntryDeleted(PIMEntryDeletedEvent event, StoreEntryPinning storeEntryPinning) {
         storeEntryPinning.onEntryDeleted(event.pimId(), catalog);
-        requestRefresh();
+        requestRefreshAfterEvent();
+    }
+
+    /** The first event asks for a refresh after the delay; the events that come before it starts share that refresh. */
+    private void requestRefreshAfterEvent() {
+        if (!eventRefreshPending.compareAndSet(false, true)) {
+            return;
+        }
+        CompletableFuture.delayedExecutor(eventRefreshDelay.toMillis(), TimeUnit.MILLISECONDS, refreshExecutor)
+                .execute(() -> {
+                    eventRefreshPending.set(false);
+                    requestRefresh();
+                });
     }
 
     /**
