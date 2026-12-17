@@ -50,6 +50,10 @@ import static org.mockito.Mockito.when;
 
 class PimCatalogRegistryTest {
 
+    // short, so a test sees the delayed refresh; a test that must run before any delayed refresh uses NEVER_ELAPSES
+    private static final Duration EVENT_REFRESH_DELAY = Duration.ofMillis(200);
+    private static final Duration NEVER_ELAPSES = Duration.ofHours(1);
+
     private final PimCatalogDescriptor realAdapter = descriptor("commercelink-pim");
     private final PimCatalogDescriptor devAdapter = descriptor("pim-dev");
 
@@ -141,16 +145,31 @@ class PimCatalogRegistryTest {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private Consumer<PIMEntryAddedEvent> entryAddedHandler() {
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository);
+        return entryAddedHandler(EVENT_REFRESH_DELAY);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Consumer<PIMEntryAddedEvent> entryAddedHandler(Duration eventRefreshDelay) {
+        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, eventRefreshDelay);
         ArgumentCaptor<Consumer<PIMEntryAddedEvent>> captor = ArgumentCaptor.forClass(Consumer.class);
         verify(catalogMock).onEntryAdded(captor.capture());
         return captor.getValue();
     }
 
+    @SuppressWarnings("unchecked")
+    private Consumer<PIMEntryDeletedEvent> entryDeletedHandler() {
+        ArgumentCaptor<Consumer<PIMEntryDeletedEvent>> captor = ArgumentCaptor.forClass(Consumer.class);
+        verify(catalogMock).onEntryDeleted(captor.capture());
+        return captor.getValue();
+    }
+
     private static PIMEntryAddedEvent event() {
         return new PIMEntryAddedEvent("pim-1", "Logitech", List.of("e1"), List.of("m1"), null, null);
+    }
+
+    private static PIMEntryAddedEvent storeEvent() {
+        return new PIMEntryAddedEvent("pim-2", "Logitech", List.of("5900000000011"), List.of(), "s1", null);
     }
 
     @Test
@@ -169,29 +188,81 @@ class PimCatalogRegistryTest {
     }
 
     @Test
-    void burstOfEventsCoalescesIntoAtMostTwoRefreshes() throws Exception {
+    void burstOfAddedAndDeletedEventsGivesOneRefresh() {
         // given
-        CountDownLatch started = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        org.mockito.Mockito.doAnswer(invocation -> {
-            started.countDown();
-            release.await(5, TimeUnit.SECONDS);
-            return null;
-        }).when(catalogMock).refresh();
+        when(catalogMock.withStoreData("s1")).thenReturn(mock(PimView.class));
+        Consumer<PIMEntryAddedEvent> added = entryAddedHandler();
+        Consumer<PIMEntryDeletedEvent> deleted = entryDeletedHandler();
+
+        // when
+        for (int i = 0; i < 10; i++) {
+            added.accept(event());
+            added.accept(storeEvent());
+            deleted.accept(new PIMEntryDeletedEvent("pim-2"));
+        }
+
+        // then
+        verify(catalogMock, after(600).times(1)).refresh();
+    }
+
+    @Test
+    void eventAfterTheDelayedRefreshGivesAnotherOne() {
+        // given
         Consumer<PIMEntryAddedEvent> handler = entryAddedHandler();
+        handler.accept(event());
+        verify(catalogMock, timeout(2000)).refresh();
 
         // when
         handler.accept(event());
-        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
-        for (int i = 0; i < 9; i++) {
-            handler.accept(event());
-        }
-        release.countDown();
 
         // then
         verify(catalogMock, timeout(2000).times(2)).refresh();
-        Thread.sleep(200);
-        verify(catalogMock, times(2)).refresh();
+    }
+
+    @Test
+    void globalEntryPinsWithoutWaitingForTheRefresh() {
+        // given
+        Product product = productWithEan("e1");
+        when(productRepository.findAllWithoutPimIdByEan(List.of("e1"))).thenReturn(List.of(product));
+
+        // when
+        entryAddedHandler(NEVER_ELAPSES).accept(event());
+
+        // then
+        verify(productRepository).save(product);
+        assertThat(product.getPimId()).isEqualTo("pim-1");
+        verify(catalogMock, after(200).never()).refresh();
+    }
+
+    @Test
+    void storeEntryPinsWithoutWaitingForTheRefresh() {
+        // given
+        storeProduct("other");
+        Product product = productWithEan("5900000000011");
+        when(catalogMock.withStoreData("s1")).thenReturn(mock(PimView.class));
+        when(productRepository.findAllByEanInCategories(List.of("c1"), List.of("5900000000011")))
+                .thenReturn(List.of(product));
+
+        // when
+        entryAddedHandler(NEVER_ELAPSES).accept(storeEvent());
+
+        // then
+        verify(productRepository).save(product);
+        assertThat(product.getPimId()).isEqualTo("pim-2");
+        verify(catalogMock, after(200).never()).refresh();
+    }
+
+    // PIM announces a clone 420 s after it was made, counting on every instance's 5-minute refresh to load it first
+    @Test
+    void scheduledRefreshDoesNotWaitForTheDelayedOne() {
+        // given
+        entryAddedHandler(NEVER_ELAPSES).accept(event());
+
+        // when
+        registry.refresh();
+
+        // then
+        verify(catalogMock, timeout(2000)).refresh();
     }
 
     @Test
@@ -228,15 +299,12 @@ class PimCatalogRegistryTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void deletedEventRefreshesTheIndex() {
         // given
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository);
-        ArgumentCaptor<Consumer<PIMEntryDeletedEvent>> captor = ArgumentCaptor.forClass(Consumer.class);
-        verify(catalogMock).onEntryDeleted(captor.capture());
+        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
 
         // when
-        captor.getValue().accept(new PIMEntryDeletedEvent("pim-1"));
+        entryDeletedHandler().accept(new PIMEntryDeletedEvent("pim-1"));
 
         // then
         var order = inOrder(productRepository, catalogMock);
@@ -274,7 +342,7 @@ class PimCatalogRegistryTest {
             }
             return null;
         }).when(catalogMock).refresh();
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository);
+        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
 
         try (CapturedLogs logs = CapturedLogs.of(PimCatalogRegistry.class)) {
             registry.requestRefresh();
@@ -294,7 +362,7 @@ class PimCatalogRegistryTest {
     void genuineRefreshFailureIsStillLoggedAsOneError() throws Exception {
         // given
         doThrow(new IllegalStateException("index unreachable")).when(catalogMock).refresh();
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository);
+        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
 
         try (CapturedLogs logs = CapturedLogs.of(PimCatalogRegistry.class)) {
             // when
@@ -310,7 +378,7 @@ class PimCatalogRegistryTest {
     @Test
     void scheduledRefreshGoesThroughTheCoalescingExecutor() {
         // given
-        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository);
+        registry = new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
 
         // when
         registry.refresh();
@@ -327,7 +395,7 @@ class PimCatalogRegistryTest {
                 ScopedPimCatalog.globalEntry("S", "5900000000011", null, "cat"),
                 ScopedPimCatalog.cloneEntry("C", "s1", "S", "5900000000011", null, "cat"));
         Product product = storeProduct("S");
-        registry = new PimCatalogRegistry(copy, productRepository, productCatalogRepository);
+        registry = new PimCatalogRegistry(copy, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
         ArgumentCaptor<Consumer<PIMEntryAddedEvent>> captor = ArgumentCaptor.forClass(Consumer.class);
         verify(copy).onEntryAdded(captor.capture());
 
@@ -340,7 +408,7 @@ class PimCatalogRegistryTest {
         order.verify(copy).refresh();
         order.verify(productRepository).save(product);
         // the handler already refreshed synchronously: no background refresh follows
-        verify(copy, after(300).times(1)).refresh();
+        verify(copy, after(600).times(1)).refresh();
     }
 
     @Test
@@ -351,7 +419,7 @@ class PimCatalogRegistryTest {
                 ScopedPimCatalog.globalEntry("S", "5900000000011", null, "cat"),
                 ScopedPimCatalog.cloneEntry("C", "s1", "S", "5900000000011", null, "cat"));
         Product product = storeProduct("S");
-        registry = new PimCatalogRegistry(copy, productRepository, productCatalogRepository);
+        registry = new PimCatalogRegistry(copy, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
         ArgumentCaptor<Consumer<PIMEntryAddedEvent>> captor = ArgumentCaptor.forClass(Consumer.class);
         verify(copy).onEntryAdded(captor.capture());
 
@@ -374,7 +442,7 @@ class PimCatalogRegistryTest {
                 ScopedPimCatalog.globalEntry("S", "5900000000011", null, "cat"),
                 ScopedPimCatalog.cloneEntry("C", "s1", "S", "5900000000011", null, "cat"));
         Product product = storeProduct("S");
-        registry = new PimCatalogRegistry(copy, productRepository, productCatalogRepository);
+        registry = new PimCatalogRegistry(copy, productRepository, productCatalogRepository, EVENT_REFRESH_DELAY);
         ArgumentCaptor<Consumer<PIMEntryAddedEvent>> captor = ArgumentCaptor.forClass(Consumer.class);
         verify(copy).onEntryAdded(captor.capture());
 
@@ -437,7 +505,7 @@ class PimCatalogRegistryTest {
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
 
     private PimCatalogRegistry registryPublishingTo(ApplicationEventPublisher publisher) {
-        return new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, publisher);
+        return new PimCatalogRegistry(catalogMock, productRepository, productCatalogRepository, publisher, EVENT_REFRESH_DELAY);
     }
 
     @Test
