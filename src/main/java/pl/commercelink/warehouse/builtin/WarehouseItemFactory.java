@@ -60,7 +60,8 @@ class WarehouseItemFactory {
                 source.getEan(),
                 source.getMfn(),
                 source.getPriceNet(),
-                Math.min(item.getAllocation().getOrderItemQty(), source.getQty())
+                // the operator's quantity, not capped by the feed's stock: the feed lags, and the restock dialog warns instead
+                item.getAllocation().getOrderItemQty()
         );
     }
 

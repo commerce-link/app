@@ -106,7 +106,7 @@ class FulfilmentSelectRenderingTest {
                 .contains("fulfilment-select.js").contains("submit-once.js")
                 .doesNotContain("??");
         assertThat(content(html)).doesNotContain("style=\"").doesNotContain("redirectUrl")
-                .doesNotContain("isSuperAdmin").doesNotContain("innerHTML").doesNotContain("is-bordered");
+                .doesNotContain("isSuperAdmin").doesNotContain("innerHTML").doesNotContain("restock-quantities").doesNotContain("is-bordered");
     }
 
     @Test
@@ -191,7 +191,8 @@ class FulfilmentSelectRenderingTest {
         // then
         assertThat(html).contains("Uzupełnij magazyn").contains("href=\"/dashboard/warehouse\"")
                 .contains("action=\"/dashboard/warehouse/fulfilment/commit\"")
-                .contains("Brak ceny docelowej").contains("Wrócisz do magazynu")
+                .contains("Brak ceny docelowej").contains("Wybierz ilości").contains("data-cl-dialog-open=\"restock-quantities\"")
+                .contains("id=\"restock-quantities\"").contains("Zamów i alokuj").contains("/js/dialog.js")
                 .doesNotContain("data-cl-coverage").doesNotContain("Zatwierdź i dobierz resztę").doesNotContain("Bez oferty")
                 .doesNotContain("??");
     }

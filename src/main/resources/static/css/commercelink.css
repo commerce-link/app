@@ -10452,6 +10452,23 @@ a.cl-link-button:hover {
 .cl-dialog .cl-quantity-table td.is-numeric { width: 120px; }
 .cl-dialog .cl-quantity-table .cl-input.is-qty { width: 96px; text-align: right; }
 
+/* The restock's quantities dialog (fulfilment.html): product, net price, supplier stock, quantity, value; one tbody per supplier. */
+.cl-page .cl-dialog .cl-restock-quantities :is(td, tbody th, tfoot th) { vertical-align: top; }
+.cl-page .cl-dialog .cl-restock-quantities td.is-numeric { white-space: nowrap; }
+.cl-page .cl-dialog .cl-restock-quantities td.cl-restock-qty { min-width: 200px; white-space: normal; }
+/* the product gives way to the quantity column: its name and codes wrap instead of pushing the table out of the dialog */
+.cl-page .cl-dialog .cl-restock-quantities tbody th.cl-table-key, .cl-page .cl-dialog .cl-restock-quantities tbody th.cl-table-key > span { white-space: normal; overflow-wrap: anywhere; }
+.cl-page .cl-dialog .cl-restock-quantities .cl-input.is-qty { width: 96px; text-align: right; }
+.cl-page .cl-dialog .cl-restock-quantities :is(.cl-field-error, .cl-help) { margin: 4px 0 0; justify-content: flex-end; text-align: right; }
+.cl-page .cl-dialog .cl-restock-quantities td.cl-restock-qty :is(.cl-field-error, .cl-help) { white-space: nowrap; }
+.cl-page .cl-dialog .cl-restock-quantities tfoot :is(th, td) { padding: 8px 10px; border-top: 1px solid var(--cl-line); text-align: right; }
+/* as cards on a phone: the quantity cell is as narrow as its card and its messages start under the field */
+@media screen and (max-width: 719px) {
+    .cl-page .cl-dialog .cl-restock-quantities td.cl-restock-qty { min-width: 0; }
+    .cl-page .cl-dialog .cl-restock-quantities td.cl-restock-qty :is(.cl-field-error, .cl-help) { justify-content: flex-start; text-align: left; white-space: normal; }
+    .cl-page .cl-dialog .cl-restock-quantities tfoot :is(th, td) { padding: 2px 10px; border-top: 0; text-align: left; }
+}
+
 /* P3: status card with the supplier's reason and the repair actions; a tone bar on the left. */
 .cl-page .cl-card.is-status .cl-card-title .is-bad {
     color: var(--cl-bad);
