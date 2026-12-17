@@ -133,6 +133,20 @@ class WarehouseItemFactoryTest {
     }
 
     @Test
+    void restockItemKeepsTheOrderedQuantityAboveTheSuppliersStock() {
+        // given
+        OrderItem wanted = orderedHeatsinkVersion();
+        wanted.setQty(8);
+        InventoryItem offerWithTwoInStock = new InventoryItem(wanted.getEan(), wanted.getManufacturerCode(), 689.0, "PLN", 2, 1, "Elko");
+
+        // when
+        WarehouseItem item = factory().create(STORE_ID, new FulfilmentItem(wanted, offerWithTwoInStock, true));
+
+        // then
+        assertThat(item.getQty()).isEqualTo(8);
+    }
+
+    @Test
     void carriesConditionFromGoodsReceiptItem() {
         // given
         RMAItem rmaItem = new RMAItem();

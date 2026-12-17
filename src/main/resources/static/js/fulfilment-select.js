@@ -110,6 +110,7 @@
     var reason = form.querySelector('[data-cl-select-reason]');
     var needsSelection = all(form, 'button[data-cl-needs-selection]');
     var liveRegion = form.querySelector('[data-cl-live]');
+    var quantitiesDialog = form.querySelector('dialog[data-cl-quantities]');
     var focusedOrder = null;
     var filtersActive = false;
     // the last "Zamów tę" that left items of other orders without a supplier: shown in the chosen row until the next change
@@ -211,6 +212,13 @@
             }
         });
         var ticked = offer.check.checked;
+        // a restock orders what the quantities dialog holds for the offer, so its pieces and the summary follow it
+        var typed = quantitiesDialog && won > 0 ? parseQuantity(typedQuantities[offer.id]) : null;
+        if (typed !== null) {
+            wonProfit *= typed / won;
+            wonSales *= typed / won;
+            won = typed;
+        }
         offer.covered = offer.allocations.length > 0 && open === 0;
         offer.won = won;
         offer.wonProfit = wonProfit;
@@ -1059,9 +1067,7 @@
             if (!offer.check.checked) {
                 return;
             }
-            var won = offer.allocations.filter(function (allocation) {
-                return winner[allocation.key] === offer;
-            });
+            var won = wonBy(offer, winner);
             if (!won.length) {
                 return;
             }
@@ -1076,16 +1082,146 @@
             addHidden(payload, entry + '.source.qty', row.getAttribute('data-sourceqty'));
             addHidden(payload, entry + '.source.priceNet', row.getAttribute('data-net'));
             addHidden(payload, entry + '.source.priceGross', row.getAttribute('data-gross'));
-            won.forEach(function (allocation, j) {
+            // a restock sends one allocation per offer, carrying the dialog's quantity: one warehouse item per offer
+            var isRestock = !!quantitiesDialog;
+            (isRestock ? won.slice(0, 1) : won).forEach(function (allocation, j) {
                 var prefix = entry + '.allocations[' + j + ']';
                 addHidden(payload, prefix + '.orderId', allocation.order);
                 addHidden(payload, prefix + '.orderItemId', allocation.item);
-                addHidden(payload, prefix + '.orderItemQty', allocation.element.getAttribute('data-qty'));
+                addHidden(payload, prefix + '.orderItemQty', isRestock ? quantityToOrder(offer, won) : allocation.element.getAttribute('data-qty'));
                 addHidden(payload, prefix + '.orderItemPrice', allocation.element.getAttribute('data-price'));
             });
             k++;
         });
     });
+
+    // The restock's quantities dialog (dialog[data-cl-quantities], opened by dialog.js). Rows are rebuilt at every
+    // opening from the offers that win a product now; a quantity the operator typed is kept per offer, so going back to
+    // tick one more offer does not reset the others.
+    var typedQuantities = {};
+
+    function suggestedQuantity(won) {
+        return won.reduce(function (sum, allocation) {
+            return sum + allocation.qty;
+        }, 0);
+    }
+
+    function parseQuantity(text) {
+        var value = String(text).replace(/\s/g, '');
+        return /^\d+$/.test(value) && parseInt(value, 10) >= 1 ? parseInt(value, 10) : null;
+    }
+
+    // the field's text: what the operator typed for this offer, else the suggestion
+    function quantityText(offer, won) {
+        var typed = typedQuantities[offer.id];
+        return typed === undefined ? String(suggestedQuantity(won)) : typed;
+    }
+
+    function quantityToOrder(offer, won) {
+        return parseQuantity(quantityText(offer, won));
+    }
+
+    function wonBy(offer, winner) {
+        return offer.allocations.filter(function (allocation) {
+            return winner[allocation.key] === offer;
+        });
+    }
+
+    function renderQuantities() {
+        var labels = quantitiesDialog.dataset;
+        var total = 0;
+        all(quantitiesDialog, 'tbody').forEach(function (supplierGroup) {
+            var subtotal = 0;
+            all(supplierGroup, 'tr[data-offer]').forEach(function (row) {
+                var input = row.querySelector('input');
+                var quantity = parseQuantity(input.value);
+                var supplierStock = parseInt(row.getAttribute('data-supplier-stock'), 10) || 0;
+                var error = row.querySelector('.cl-field-error');
+                var warning = row.querySelector('.cl-help.is-warn');
+                var value = quantity === null ? 0 : quantity * parseFloat(row.getAttribute('data-net-price'));
+                error.hidden = quantity !== null;
+                input.classList.toggle('is-invalid', quantity === null);
+                input.setAttribute('aria-invalid', quantity === null ? 'true' : 'false');
+                warning.hidden = quantity === null || quantity <= supplierStock;
+                warning.textContent = warning.hidden ? '' : format(labels.over, supplierStock);
+                if (quantity === null || !warning.hidden) {
+                    input.setAttribute('aria-describedby', quantity === null ? error.id : warning.id);
+                } else {
+                    input.removeAttribute('aria-describedby');
+                }
+                row.querySelector('[data-value]').textContent = quantity === null ? '—' : money(value);
+                subtotal += value;
+            });
+            supplierGroup.querySelector('[data-subtotal]').textContent = money(subtotal);
+            total += subtotal;
+        });
+        quantitiesDialog.querySelector('[data-cl-quantities-total]').textContent = money(total);
+    }
+
+    function fillQuantities() {
+        var labels = quantitiesDialog.dataset;
+        var quantitiesTable = quantitiesDialog.querySelector('table');
+        var totalRow = quantitiesTable.querySelector('tfoot');
+        var groupTemplate = quantitiesDialog.querySelector('template[data-cl-quantities-group]');
+        var rowTemplate = quantitiesDialog.querySelector('template[data-cl-quantities-row]');
+        all(quantitiesTable, 'tbody').forEach(function (supplierGroup) {
+            supplierGroup.remove();
+        });
+        var winner = winners();
+        var groupBySupplier = {};
+        offers.forEach(function (offer) {
+            var won = offer.check.checked ? wonBy(offer, winner) : [];
+            if (!won.length) {
+                return;
+            }
+            var supplierGroup = groupBySupplier[offer.provider];
+            if (!supplierGroup) {
+                supplierGroup = groupTemplate.content.firstElementChild.cloneNode(true);
+                supplierGroup.querySelector('[data-supplier]').textContent = offer.label;
+                quantitiesTable.insertBefore(supplierGroup, totalRow);
+                groupBySupplier[offer.provider] = supplierGroup;
+            }
+            var row = rowTemplate.content.firstElementChild.cloneNode(true);
+            var name = offer.row.getAttribute('data-name') || '';
+            var supplierStock = parseInt(offer.row.getAttribute('data-sourceqty'), 10) || 0;
+            var input = row.querySelector('input');
+            row.setAttribute('data-offer', offer.id);
+            row.setAttribute('data-supplier-stock', String(supplierStock));
+            row.setAttribute('data-net-price', String(offer.net));
+            row.querySelector('[data-name]').textContent = name;
+            row.querySelector('[data-codes]').textContent = format(labels.codes,
+                offer.row.getAttribute('data-ean') || '—', offer.row.getAttribute('data-mfn') || '—');
+            row.querySelector('[data-net]').textContent = money(offer.net);
+            row.querySelector('[data-stock]').textContent = format(labels.pieces, supplierStock);
+            row.querySelector('.cl-field-error').textContent = labels.error;
+            row.querySelector('.cl-field-error').id = 'restock-qty-error-' + offer.index;
+            row.querySelector('.cl-help.is-warn').id = 'restock-qty-over-' + offer.index;
+            input.value = quantityText(offer, won);
+            input.setAttribute('aria-label', format(labels.qtyLabel, name));
+            supplierGroup.appendChild(row);
+        });
+        renderQuantities();
+    }
+
+    if (quantitiesDialog) {
+        quantitiesDialog.addEventListener('cl:dialog-open', fillQuantities);
+        quantitiesDialog.addEventListener('close', render);
+        quantitiesDialog.addEventListener('input', function (event) {
+            var row = event.target.closest('tr[data-offer]');
+            if (row) {
+                typedQuantities[row.getAttribute('data-offer')] = event.target.value;
+                renderQuantities();
+            }
+        });
+        // checked at the click, not at submit: submit-once.js marks the form busy on every submit event, a refused one too
+        quantitiesDialog.querySelector('[data-cl-quantities-submit]').addEventListener('click', function (event) {
+            var invalid = quantitiesDialog.querySelector('input.is-invalid');
+            if (invalid) {
+                event.preventDefault();
+                invalid.focus();
+            }
+        });
+    }
 
     // back from the next page: the cache keeps the ticks the operator left, the numbers follow them
     window.addEventListener('pageshow', function () {
