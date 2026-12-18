@@ -223,6 +223,8 @@ class OrdersControllerTest {
     @Mock
     private pl.commercelink.invoicing.InvoiceCreationEventPublisher invoiceCreationEventPublisher;
     @Mock
+    private pl.commercelink.invoicing.PersonalInvoiceTrigger personalInvoiceTrigger;
+    @Mock
     private ReceiptAttemptService receiptAttemptService;
     @Mock
     private pl.commercelink.externaloffers.ExternalOfferLinking externalOfferLinking;
@@ -4474,6 +4476,22 @@ class OrdersControllerTest {
             // then
             assertThat(order.getDocuments()).extracting(Document::getType).containsExactly(DocumentType.Receipt);
             verify(orderLifecycle).update(order);
+        }
+
+        @Test
+        void aReceiptAddedByHandIsReportedForThePersonalInvoice() {
+            // given
+            Order order = order(OrderStatus.Delivered);
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            Document receipt = new Document();
+            receipt.setType(DocumentType.Receipt);
+            receipt.setNumber("PAR/1");
+
+            // when
+            ordersController.addReceipt(ORDER_ID, receipt, new RedirectAttributesModelMap(), polish);
+
+            // then
+            verify(personalInvoiceTrigger).onReceiptAttached(order);
         }
 
         @Test

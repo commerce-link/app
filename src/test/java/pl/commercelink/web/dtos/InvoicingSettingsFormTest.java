@@ -46,6 +46,7 @@ class InvoicingSettingsFormTest {
         form.setSplitPaymentsEnabled(true);
         form.setPositionsConsolidation(true);
         form.setPositionsConsolidationPrefix(" Zestaw ");
+        form.setAutomaticPersonalInvoices(true);
         Store store = new Store();
 
         // when
@@ -57,5 +58,7 @@ class InvoicingSettingsFormTest {
         assertThat(store.getInvoicingConfiguration().isSplitPaymentsEnabled()).isTrue();
         assertThat(store.getInvoicingConfiguration().isPositionsConsolidation()).isTrue();
         assertThat(store.getInvoicingConfiguration().getPositionsConsolidationPrefix()).isEqualTo("Zestaw");
+        assertThat(store.getInvoicingConfiguration().isAutomaticPersonalInvoices()).isTrue();
+        assertThat(InvoicingSettingsForm.from(store.getInvoicingConfiguration()).isAutomaticPersonalInvoices()).isTrue();
     }
 }

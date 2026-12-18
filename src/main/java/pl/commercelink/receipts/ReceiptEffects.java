@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
+import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderLifecycleEventPublisher;
@@ -46,21 +47,24 @@ public class ReceiptEffects {
     private final EmailClient emailClient;
     private final OrderEventsRepository orderEventsRepository;
     private final StoresRepository storesRepository;
+    private final PersonalInvoiceTrigger personalInvoiceTrigger;
     private final Clock clock;
 
     @Autowired
     public ReceiptEffects(ReceiptAttemptStore attempts, OrdersRepository ordersRepository,
                           OptimisticLockingExecutor optimisticLockingExecutor, ReceiptAttemptService attemptService,
                           OrderLifecycleEventPublisher lifecycleEventPublisher, EmailClient emailClient,
-                          OrderEventsRepository orderEventsRepository, StoresRepository storesRepository) {
+                          OrderEventsRepository orderEventsRepository, StoresRepository storesRepository,
+                          PersonalInvoiceTrigger personalInvoiceTrigger) {
         this(attempts, ordersRepository, optimisticLockingExecutor, attemptService, lifecycleEventPublisher,
-                emailClient, orderEventsRepository, storesRepository, Clock.systemUTC());
+                emailClient, orderEventsRepository, storesRepository, personalInvoiceTrigger, Clock.systemUTC());
     }
 
     ReceiptEffects(ReceiptAttemptStore attempts, OrdersRepository ordersRepository,
                    OptimisticLockingExecutor optimisticLockingExecutor, ReceiptAttemptService attemptService,
                    OrderLifecycleEventPublisher lifecycleEventPublisher, EmailClient emailClient,
-                   OrderEventsRepository orderEventsRepository, StoresRepository storesRepository, Clock clock) {
+                   OrderEventsRepository orderEventsRepository, StoresRepository storesRepository,
+                   PersonalInvoiceTrigger personalInvoiceTrigger, Clock clock) {
         this.attempts = attempts;
         this.ordersRepository = ordersRepository;
         this.optimisticLockingExecutor = optimisticLockingExecutor;
@@ -69,6 +73,7 @@ public class ReceiptEffects {
         this.emailClient = emailClient;
         this.orderEventsRepository = orderEventsRepository;
         this.storesRepository = storesRepository;
+        this.personalInvoiceTrigger = personalInvoiceTrigger;
         this.clock = clock;
     }
 
@@ -127,12 +132,14 @@ public class ReceiptEffects {
                 ? LocalDate.ofInstant(attempt.getFiscalisedAt(), WARSAW) : LocalDate.now(clock.withZone(WARSAW));
         String number = attempt.getReceiptNumber() != null ? attempt.getReceiptNumber() : key;
         Order[] saved = new Order[1];
+        boolean[] added = new boolean[1];
         optimisticLockingExecutor.modifyAndSave(
                 () -> ordersRepository.findById(attempt.getStoreId(), attempt.getOrderId()),
                 order -> {
                     Optional<Document> existing = order.getDocuments().stream()
                             .filter(d -> d.getType() == DocumentType.Receipt && key.equals(d.getId()))
                             .findFirst();
+                    added[0] = existing.isEmpty();
                     if (existing.isEmpty()) {
                         order.addDocument(new Document(key, number, attempt.getDocumentUrl(), DocumentType.Receipt, issuedAt));
                     } else if (existing.get().getLink() == null && attempt.getDocumentUrl() != null) {
@@ -141,6 +148,9 @@ public class ReceiptEffects {
                     saved[0] = order;
                 },
                 order -> attemptService.saveThroughLifecycle(order));
+        if (added[0]) {
+            personalInvoiceTrigger.onReceiptAttached(saved[0]);
+        }
         return saved[0];
     }
 

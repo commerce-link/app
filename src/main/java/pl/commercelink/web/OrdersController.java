@@ -28,6 +28,7 @@ import pl.commercelink.inventory.Inventory;
 import pl.commercelink.inventory.InventoryView;
 import pl.commercelink.invoicing.InvoiceCreationEventPublisher;
 import pl.commercelink.invoicing.InvoicingService;
+import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.externaloffers.ExternalOfferLinking;
 import pl.commercelink.orders.*;
 import pl.commercelink.orders.filters.model.OrderFilter;
@@ -179,6 +180,8 @@ public class OrdersController extends BaseController {
 
     @Autowired
     private InvoiceCreationEventPublisher invoiceCreationEventPublisher;
+    @Autowired
+    private PersonalInvoiceTrigger personalInvoiceTrigger;
 
     @Autowired
     private BasketOrderImporter basketOrderImporter;
@@ -2433,6 +2436,9 @@ public class OrdersController extends BaseController {
         document.setLink(link);
         order.addDocument(document);
         orderLifecycle.update(order);
+        if (document.getType() == DocumentType.Receipt) {
+            personalInvoiceTrigger.onReceiptAttached(order);
+        }
         OrderFlash.saved(redirectAttributes, messageSource.getMessage("order.documents.added", null, locale));
         return details(orderId);
     }

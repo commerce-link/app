@@ -26,6 +26,7 @@ public class InvoicingSettingsForm {
     private boolean splitPaymentsEnabled;
     private boolean positionsConsolidation;
     private String positionsConsolidationPrefix;
+    private boolean automaticPersonalInvoices;
 
     public static InvoicingSettingsForm from(InvoicingConfiguration configuration) {
         InvoicingSettingsForm form = new InvoicingSettingsForm();
@@ -35,6 +36,7 @@ public class InvoicingSettingsForm {
         form.splitPaymentsEnabled = source.isSplitPaymentsEnabled();
         form.positionsConsolidation = source.isPositionsConsolidation();
         form.positionsConsolidationPrefix = source.getPositionsConsolidationPrefix();
+        form.automaticPersonalInvoices = source.isAutomaticPersonalInvoices();
         return form;
     }
 
@@ -60,6 +62,7 @@ public class InvoicingSettingsForm {
         configuration.setSplitPaymentsEnabled(splitPaymentsEnabled);
         configuration.setPositionsConsolidation(positionsConsolidation);
         configuration.setPositionsConsolidationPrefix(StringUtils.trimToNull(positionsConsolidationPrefix));
+        configuration.setAutomaticPersonalInvoices(automaticPersonalInvoices);
         store.setInvoicingConfiguration(configuration);
     }
 
