@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.orders.Order;
+import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.receipts.ReceiptAttemptService;
 
@@ -18,6 +19,9 @@ public class InvoiceCreationEventListener {
 
     @Autowired
     private OrdersRepository ordersRepository;
+
+    @Autowired
+    private OrderItemsRepository orderItemsRepository;
 
     @Autowired
     private ReceiptAttemptService receiptAttemptService;
@@ -37,7 +41,7 @@ public class InvoiceCreationEventListener {
 
         DocumentType documentType = payload.getDocumentType();
         if (documentType == DocumentType.InvoicePersonal && !mayIssuePersonalInvoice(order)) {
-            log.warn("Personal invoice for order {} of store {} skipped: already issued, or an e-receipt is on its way",
+            log.warn("Personal invoice for order {} of store {} skipped: already issued, an e-receipt is on its way, or an item was returned",
                     order.getOrderId(), order.getStoreId());
             return;
         }
@@ -51,11 +55,15 @@ public class InvoiceCreationEventListener {
     }
 
     // a second click and a redelivered message find the invoice already there; without a receipt the invoice is the
-    // sale document itself, so an e-receipt started since the click must not get a second one next to it
+    // sale document itself, so an e-receipt started since the click must not get a second one next to it; a return
+    // recorded since the click is the refusal the page gives, not a failure to alert on
     private boolean mayIssuePersonalInvoice(Order order) {
         if (!order.canIssuePersonalInvoice()) {
             return false;
         }
-        return order.hasReceipt() || !receiptAttemptService.blocksManualReceipt(order.getStoreId(), order.getOrderId());
+        if (!order.hasReceipt() && receiptAttemptService.blocksManualReceipt(order.getStoreId(), order.getOrderId())) {
+            return false;
+        }
+        return !InvoicingService.hasReturnedItems(orderItemsRepository.findByOrderId(order.getOrderId()));
     }
 }

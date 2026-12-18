@@ -163,7 +163,7 @@ public record OrderPageModel(String orderId, String shortId, String backHref, bo
                                 String addLockedKey, List<OrderLabels.Option<DocumentType>> manualTypes,
                                 DocumentType nextType, String nextTypeKey, List<OrderLabels.Option<DocumentType>> issuable,
                                 boolean goodsIssue, boolean canIssueReceipt, String issueReceiptBlockedKey,
-                                boolean canIssue, String issueNoteKey, String today,
+                                boolean canIssue, String issueBlockedKey, String issueNoteKey, String today,
                                 List<ReceiptCloseForm> closeForms) {
 
         /** No document row and no e-receipt: the card shows its empty text. */

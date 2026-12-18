@@ -9,8 +9,12 @@ import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
+import pl.commercelink.orders.OrderItem;
+import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.receipts.ReceiptAttemptService;
+
+import java.util.List;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,6 +30,8 @@ class InvoiceCreationEventListenerTest {
     private InvoicingService invoicingService;
     @Mock
     private OrdersRepository ordersRepository;
+    @Mock
+    private OrderItemsRepository orderItemsRepository;
     @Mock
     private ReceiptAttemptService receiptAttemptService;
 
@@ -84,6 +90,22 @@ class InvoiceCreationEventListenerTest {
         Order order = consumerOrder();
         order.addDocument(new Document("inv-1", "FV/1", null, DocumentType.InvoicePersonal));
         when(ordersRepository.findByIdConsistently(STORE_ID, ORDER_ID)).thenReturn(order);
+
+        // when
+        listener.handleMessage(request());
+
+        // then
+        verifyNoInteractions(invoicingService);
+    }
+
+    @Test
+    void aReturnRecordedSinceTheClickSkipsThePersonalInvoiceWithoutFailing() {
+        // given
+        Order order = consumerOrder();
+        OrderItem returned = new OrderItem();
+        returned.markAsReturned();
+        when(ordersRepository.findByIdConsistently(STORE_ID, ORDER_ID)).thenReturn(order);
+        when(orderItemsRepository.findByOrderId(ORDER_ID)).thenReturn(List.of(returned));
 
         // when
         listener.handleMessage(request());

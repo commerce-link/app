@@ -828,7 +828,6 @@ public class OrdersController extends BaseController {
                 actionPath, "/dashboard/orders/" + order.getOrderId(), destructive), orderPageTitle(order, locale));
     }
 
-    /** The type is issuable now: the same check the invoicing menu and the no-JS confirmation both rely on. */
     /** Why "Wystaw" cannot issue this document for the order now (null when it can); the menu leaves the type out too. */
     private String invoicingRefusal(Order order, DocumentType type) {
         if (!order.getIssuableDocumentTypes().contains(type)) {
@@ -839,6 +838,10 @@ public class OrdersController extends BaseController {
         boolean blocksManualReceipt = receiptAttemptService.blocksManualReceipt(getStoreId(), order.getOrderId());
         if (!OrderPageModelFactory.issuableDocumentTypes(order, blocksManualReceipt).contains(type)) {
             return type == DocumentType.InvoicePersonal ? "receipts.invoicing.personal.wait" : "receipts.invoicing.blocked";
+        }
+        String blocked = OrderPageModelFactory.invoicingBlockedKey(storesRepository.findById(getStoreId()), order);
+        if (blocked != null) {
+            return blocked;
         }
         boolean afterReturn = type == DocumentType.InvoicePersonal
                 && InvoicingService.hasReturnedItems(orderItemsRepository.findByOrderId(order.getOrderId()));

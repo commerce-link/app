@@ -50,8 +50,15 @@
                            th:text="#{order.documents.goods.issue}"></a>
                     </li>
                     <!--/* without JavaScript the link leads to the confirmation page with the same checkbox */-->
+                    <!--/* no invoicing system or incomplete billing details: greyed with what to do first (the server refuses too) */-->
                     <li th:each="type : ${documents.issuable()}">
-                        <a class="cl-menu-item" data-cl-dialog-open="issue-dialog"
+                        <button th:if="${documents.issueBlockedKey() != null}" type="button" class="cl-menu-item"
+                                aria-disabled="true">
+                            <span th:text="#{${type.labelKey()}}"></span>
+                            <span class="cl-menu-reason" th:text="#{${documents.issueBlockedKey()}}"></span>
+                        </button>
+                        <a th:unless="${documents.issueBlockedKey() != null}"
+                           class="cl-menu-item" data-cl-dialog-open="issue-dialog"
                            th:href="@{/dashboard/orders/{o}/invoicing(o=${page.orderId()}, documentType=${type.value().name()})}"
                            th:attr="data-document-type=${type.value().name()}, data-label=#{${type.labelKey()}}"
                            th:text="#{${type.labelKey()}}"></a>

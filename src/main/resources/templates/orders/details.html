@@ -33,7 +33,7 @@
                 <!--/* e-receipt actions change the receipt, not the order, so a closed order keeps them (not in readOnly) */-->
                 <th:block th:replace="~{orders/details/documents :: receiptDialogs}"></th:block>
                 <!--/* a consumer's invoice to the receipt is issued on a closed order too (not in readOnly) */-->
-                <th:block th:if="${page.documents().canIssue()}"><dialog th:replace="~{orders/details/documents :: issueDialog}"></dialog></th:block>
+                <th:block th:if="${page.documents().canIssue() and !page.documents().issuable().isEmpty() and page.documents().issueBlockedKey() == null}"><dialog th:replace="~{orders/details/documents :: issueDialog}"></dialog></th:block>
                 <th:block th:unless="${page.readOnly()}">
                     <th:block th:with="statusOptions=${page.statusOptions()}, orderId=${page.orderId()}, shortId=${page.shortId()}">
                         <dialog th:replace="~{orders/details/status-dialog :: dialog}"></dialog>
