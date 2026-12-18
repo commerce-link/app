@@ -18,10 +18,13 @@ import pl.commercelink.baskets.Basket;
 import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.invoicing.api.Invoice;
+import pl.commercelink.invoicing.api.InvoiceKind;
 import pl.commercelink.invoicing.api.InvoiceRequest;
+import pl.commercelink.invoicing.api.ReceiptReference;
 import pl.commercelink.invoicing.api.InvoicingProvider;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
+import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrderLifecycleEventPublisher;
 import pl.commercelink.orders.OrderLifecycleEventType;
@@ -36,13 +39,16 @@ import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.testsupport.OptimisticLockingExecutorMocks;
 
+import java.time.LocalDate;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -165,6 +171,75 @@ class InvoicingServiceTest {
         ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
         verify(ordersRepository).save(orderCaptor.capture());
         verify(receiptTrigger).reconcileDeadAttemptAlerts(orderCaptor.getValue());
+    }
+
+    @Test
+    @DisplayName("a personal invoice names the order's receipt and takes its date as the sell date")
+    void aPersonalInvoiceIsIssuedToTheOrdersReceipt() {
+        // given
+        Order order = orderWithFilledBillingDetails();
+        order.addDocument(new Document("order-1-R1", "PAR/7/2026", null, DocumentType.Receipt, LocalDate.of(2026, 12, 1)));
+        Invoice invoice = new Invoice("inv-1", "FV/1/2026", ORDER_ID, null, "https://example.com/inv/1",
+                "PLN", 1.0, false, null, Collections.emptyList(), null, null);
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        when(store.getInvoicingConfiguration()).thenReturn(invoicingConfiguration);
+        when(orderItemsRepository.findByOrderId(ORDER_ID)).thenReturn(Collections.emptyList());
+        when(invoicingProviderFactory.get(store)).thenReturn(invoicingProvider);
+        when(invoicingProvider.createInvoice(any(InvoiceRequest.class))).thenReturn(invoice);
+        when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+
+        // when
+        invoicingService.createInvoice(order, DocumentType.InvoicePersonal, false);
+
+        // then
+        ArgumentCaptor<InvoiceRequest> request = ArgumentCaptor.forClass(InvoiceRequest.class);
+        verify(invoicingProvider).createInvoice(request.capture());
+        assertThat(request.getValue().receipt()).isEqualTo(new ReceiptReference("order-1-R1", "PAR/7/2026"));
+        assertThat(request.getValue().sellDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(request.getValue().invoiceKind()).isEqualTo(InvoiceKind.Standard);
+    }
+
+    @Test
+    @DisplayName("no personal invoice after a return: the returned item's price is gone from the order")
+    void noPersonalInvoiceAfterAReturn() {
+        // given
+        Order order = orderWithFilledBillingDetails();
+        order.addDocument(new Document("order-1-R1", "PAR/7/2026", null, DocumentType.Receipt, LocalDate.of(2026, 12, 1)));
+        OrderItem returned = new OrderItem();
+        returned.markAsReturned();
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        when(store.getInvoicingConfiguration()).thenReturn(invoicingConfiguration);
+        when(orderItemsRepository.findByOrderId(ORDER_ID)).thenReturn(List.of(returned));
+
+        // when
+        InvoicingService.OperationResult result = invoicingService.createInvoice(order, DocumentType.InvoicePersonal, false);
+
+        // then
+        assertThat(result.hasError()).isTrue();
+        verifyNoInteractions(invoicingProvider);
+    }
+
+    @Test
+    @DisplayName("an invoice of any other type is issued to no receipt")
+    void aBusinessInvoiceNamesNoReceipt() {
+        // given
+        Order order = orderWithFilledBillingDetails();
+        Invoice invoice = new Invoice("inv-1", "FV/1/2026", ORDER_ID, null, "https://example.com/inv/1",
+                "PLN", 1.0, false, null, Collections.emptyList(), null, null);
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        when(store.getInvoicingConfiguration()).thenReturn(invoicingConfiguration);
+        when(orderItemsRepository.findByOrderId(ORDER_ID)).thenReturn(Collections.emptyList());
+        when(invoicingProviderFactory.get(store)).thenReturn(invoicingProvider);
+        when(invoicingProvider.createInvoice(any(InvoiceRequest.class))).thenReturn(invoice);
+        when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+
+        // when
+        invoicingService.createInvoice(order, DocumentType.InvoiceVat, false);
+
+        // then
+        ArgumentCaptor<InvoiceRequest> request = ArgumentCaptor.forClass(InvoiceRequest.class);
+        verify(invoicingProvider).createInvoice(request.capture());
+        assertThat(request.getValue().isIssuedToReceipt()).isFalse();
     }
 
     @Test

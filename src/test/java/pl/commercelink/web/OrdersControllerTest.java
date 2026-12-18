@@ -6027,6 +6027,77 @@ class OrdersControllerTest {
         }
 
         @Test
+        void aPersonalInvoiceIsIssuedToTheEReceiptThatOwnsTheSale() {
+            // given: a completed consumer order whose e-receipt document is attached
+            Order order = order(OrderStatus.Completed);
+            order.setBillingDetails(new BillingDetails());
+            order.addDocument(new Document(ORDER_ID + "-R1", "PAR/1", null, DocumentType.Receipt));
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            when(receiptAttemptService.blocksManualReceipt(STORE_ID, ORDER_ID)).thenReturn(true);
+            RedirectAttributesModelMap issue = new RedirectAttributesModelMap();
+
+            // when
+            ordersController.createInvoice(ORDER_ID, DocumentType.InvoicePersonal, true, polish, issue);
+
+            // then
+            verify(invoiceCreationEventPublisher).publish(order, DocumentType.InvoicePersonal, true);
+            assertThat(flash(issue)).doesNotContainKey("errorMessage");
+        }
+
+        @Test
+        void noPersonalInvoiceAfterAReturn() {
+            // given
+            Order order = order(OrderStatus.Completed);
+            order.setBillingDetails(new BillingDetails());
+            order.addDocument(new Document(ORDER_ID + "-R1", "PAR/1", null, DocumentType.Receipt));
+            OrderItem returned = new OrderItem();
+            returned.markAsReturned();
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            when(orderItemsRepository.findByOrderId(ORDER_ID)).thenReturn(List.of(returned));
+            RedirectAttributesModelMap issue = new RedirectAttributesModelMap();
+
+            // when
+            ordersController.createInvoice(ORDER_ID, DocumentType.InvoicePersonal, true, polish, issue);
+
+            // then
+            assertThat(flash(issue)).containsEntry("errorMessage", "order.invoicing.personal.afterReturn");
+            verifyNoInteractions(invoiceCreationEventPublisher);
+        }
+
+        @Test
+        void aPersonalInvoiceIsIssuedInsteadOfAReceipt() {
+            // given: a consumer order without any sale document
+            Order order = order(OrderStatus.Delivered);
+            order.setBillingDetails(new BillingDetails());
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            RedirectAttributesModelMap issue = new RedirectAttributesModelMap();
+
+            // when
+            ordersController.createInvoice(ORDER_ID, DocumentType.InvoicePersonal, false, polish, issue);
+
+            // then
+            verify(invoiceCreationEventPublisher).publish(order, DocumentType.InvoicePersonal, false);
+            assertThat(flash(issue)).doesNotContainKey("errorMessage");
+        }
+
+        @Test
+        void noPersonalInvoiceInsteadOfAnEReceiptThatIsOnItsWay() {
+            // given: the e-receipt attempt owns the sale, its document is not on the order yet
+            Order order = order(OrderStatus.Delivered);
+            order.setBillingDetails(new BillingDetails());
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            when(receiptAttemptService.blocksManualReceipt(STORE_ID, ORDER_ID)).thenReturn(true);
+            RedirectAttributesModelMap issue = new RedirectAttributesModelMap();
+
+            // when
+            ordersController.createInvoice(ORDER_ID, DocumentType.InvoicePersonal, false, polish, issue);
+
+            // then
+            assertThat(flash(issue)).containsEntry("errorMessage", "receipts.invoicing.personal.wait");
+            verifyNoInteractions(invoiceCreationEventPublisher);
+        }
+
+        @Test
         void noInvoiceIsIssuedOnACancelledOrder() {
             // given: a business order cancelled before any invoice, asked for from a stale page
             Order order = order(OrderStatus.Cancelled);

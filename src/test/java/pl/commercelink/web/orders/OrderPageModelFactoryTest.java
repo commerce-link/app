@@ -1687,14 +1687,72 @@ class OrderPageModelFactoryTest {
         OrderPageModel.DocumentsCard superAdmin = factory.build(order(OrderStatus.New), List.of(),
                 new OrderPageModelFactory.Viewer(true, false, null), PL).documents();
 
-        // then: a consumer order issues nothing else from the menu, which now exists for the e-receipt alone
+        // then: next to it a consumer order gets only the personal invoice, issued instead of the receipt
         assertThat(documents.canIssueReceipt()).isTrue();
         assertThat(documents.canIssue()).isTrue();
-        assertThat(documents.issuable()).isEmpty();
+        assertThat(documents.issuable()).extracting(o -> o.value()).containsExactly(DocumentType.InvoicePersonal);
         assertThat(documents.receipt()).isNull();
         assertThat(documents.emptyKey()).isEqualTo("order.documents.empty.next.receipt");
         assertThat(superAdmin.canIssueReceipt()).isFalse();
         assertThat(superAdmin.canIssue()).isFalse();
+    }
+
+    @Test
+    void aConsumerOrderWithItsReceiptOffersThePersonalInvoiceAlsoWhenClosed() {
+        // given: the e-receipt attempt owns the receipt and its document is on the order
+        Order open = order(OrderStatus.Delivered);
+        open.addDocument(new Document(KEY_1, "PAR/1", null, DocumentType.Receipt));
+        Order closed = order(OrderStatus.Completed);
+        closed.addDocument(new Document(KEY_1, "PAR/1", null, DocumentType.Receipt));
+        receipts(new ReceiptOrderState(List.of(attempt(KEY_1, 1, ReceiptAttemptState.FISCALISED)),
+                new ReceiptOrderView(List.of(), false), false, true));
+
+        // when
+        OrderPageModel.DocumentsCard openCard = factory.build(open, List.of(), ADMIN, PL).documents();
+        OrderPageModel.DocumentsCard closedCard = factory.build(closed, List.of(), ADMIN, PL).documents();
+        OrderPageModel.DocumentsCard superAdmin = factory.build(closed, List.of(),
+                new OrderPageModelFactory.Viewer(true, false, null), PL).documents();
+
+        // then: the invoice to the receipt is the one document issued after the closing one
+        assertThat(openCard.issuable()).extracting(o -> o.value()).containsExactly(DocumentType.InvoicePersonal);
+        assertThat(openCard.canIssue()).isTrue();
+        assertThat(closedCard.issuable()).extracting(o -> o.value()).containsExactly(DocumentType.InvoicePersonal);
+        assertThat(closedCard.canIssue()).isTrue();
+        assertThat(closedCard.canAdd()).isFalse();
+        assertThat(superAdmin.canIssue()).isFalse();
+    }
+
+    @Test
+    void aConsumerOrderWithoutAReceiptOffersThePersonalInvoiceInsteadOfIt() {
+        // given
+        Order withoutReceipt = order(OrderStatus.Delivered);
+        Order withReceipt = order(OrderStatus.Delivered);
+        withReceipt.addDocument(new Document(null, "PAR/1", null, DocumentType.Receipt));
+
+        // when
+        OrderPageModel.DocumentsCard instead = factory.build(withoutReceipt, List.of(), ADMIN, PL).documents();
+        OrderPageModel.DocumentsCard toReceipt = factory.build(withReceipt, List.of(), ADMIN, PL).documents();
+
+        // then: the confirmation says which of the two the invoice will be
+        assertThat(instead.issuable()).extracting(o -> o.value()).containsExactly(DocumentType.InvoicePersonal);
+        assertThat(instead.issueNoteKey()).isEqualTo("order.documents.issue.personal.insteadOfReceipt");
+        assertThat(toReceipt.issueNoteKey()).isEqualTo("order.documents.issue.personal.toReceipt");
+    }
+
+    @Test
+    void noPersonalInvoiceIsOfferedInsteadOfAnEReceiptThatIsOnItsWay() {
+        // given: a consumer order whose receipt attempt was fiscalised before the document came
+        Order order = order(OrderStatus.Shipping);
+        receipts(new ReceiptOrderState(List.of(attempt(KEY_1, 1, ReceiptAttemptState.FISCALISED)),
+                new ReceiptOrderView(List.of(row(KEY_1, 1, ReceiptAttemptState.FISCALISED, null, "PAR/1", null, null,
+                        true, false, false, null)), false), false, true));
+
+        // when
+        OrderPageModel.DocumentsCard documents = factory.build(order, List.of(), ADMIN, PL).documents();
+
+        // then
+        assertThat(documents.issuable()).isEmpty();
+        assertThat(documents.issueNoteKey()).isNull();
     }
 
     @Test

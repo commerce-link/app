@@ -565,7 +565,9 @@ public class OrderPageModelFactory {
                 .map(d -> documentRow(d, viewer)).toList();
         // while an attempt owns the receipt the invoicing system must not issue a second sale document; the
         // controller refuses it too (OrdersController#createInvoice)
-        List<DocumentType> issuable = receipts.blocksManualReceipt() ? List.of() : order.getIssuableDocumentTypes();
+        List<DocumentType> issuable = issuableDocumentTypes(order, receipts.blocksManualReceipt());
+        // also asked for after the sale is over, so a closed order offers it too; a super admin issues nothing
+        boolean canIssuePersonalInvoice = !viewer.superAdmin() && issuable.contains(DocumentType.InvoicePersonal);
         boolean canIssueReceipt = !readOnly && receipts.canIssueManually();
         // a POS sale without the customer's e-mail would only get one more blocked attempt: "E-paragon" and "Wystaw
         // ponownie" stay in place, greyed with what to do first (ReceiptAttemptService refuses both the same way)
@@ -587,7 +589,8 @@ public class OrderPageModelFactory {
                 OrderLabels.Option.of(manual, OrderLabels::documentType), next,
                 next == null ? null : OrderLabels.documentType(next), OrderLabels.Option.of(issuable, OrderLabels::documentType),
                 !readOnly && goodsIssue, canIssueReceipt, canIssueReceipt ? posNeedsEmailKey : null,
-                !readOnly && (goodsIssue || !issuable.isEmpty() || canIssueReceipt),
+                !readOnly && (goodsIssue || !issuable.isEmpty() || canIssueReceipt) || canIssuePersonalInvoice,
+                issuable.contains(DocumentType.InvoicePersonal) ? issueNoteKey(order, DocumentType.InvoicePersonal) : null,
                 OrderFormats.isoDate(LocalDate.now()), closeForms(order, receipts, viewer));
     }
 
@@ -659,6 +662,28 @@ public class OrderPageModelFactory {
         }
         return receipts.view().rows().stream().filter(ReceiptOrderView.Row::canClose)
                 .map(r -> new ReceiptCloseForm(order.getOrderId(), r.key(), r.attemptNo())).toList();
+    }
+
+    /**
+     * What "Wystaw" issues in the invoicing system. While an e-receipt attempt owns the order's receipt an invoice
+     * would be a second document for the same sale, except the consumer's invoice issued to that very receipt: so
+     * only once the receipt's document is on the order, never instead of a receipt that is on its way.
+     */
+    public static List<DocumentType> issuableDocumentTypes(Order order, boolean blocksManualReceipt) {
+        List<DocumentType> types = order.getIssuableDocumentTypes();
+        if (!blocksManualReceipt) {
+            return types;
+        }
+        return types.stream().filter(t -> t == DocumentType.InvoicePersonal && order.hasReceipt()).toList();
+    }
+
+    /** What the issue confirmation adds for this type (null for none): which of its two meanings the invoice has. */
+    public static String issueNoteKey(Order order, DocumentType type) {
+        if (type != DocumentType.InvoicePersonal) {
+            return null;
+        }
+        return order.hasReceipt() ? "order.documents.issue.personal.toReceipt"
+                : "order.documents.issue.personal.insteadOfReceipt";
     }
 
     /** The documents an operator may add by hand: B2B invoices, or a receipt / personal invoice for a consumer. */

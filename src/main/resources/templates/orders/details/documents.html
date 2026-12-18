@@ -8,7 +8,7 @@
          th:with="documents=${page.documents()}">
     <div class="cl-card-head">
         <h2 class="cl-card-title" id="documents-title" th:text="#{order.card.documents}"></h2>
-        <div class="cl-card-actions" th:unless="${page.readOnly()}">
+        <div class="cl-card-actions" th:if="${!page.readOnly() or documents.canIssue()}">
             <button th:if="${documents.canAdd()}" type="button" class="cl-button" data-cl-dialog-open="document-dialog">
                 <span class="icon is-small" aria-hidden="true"><i class="fas fa-plus"></i></span>
                 <span th:text="#{order.documents.add}"></span>
@@ -254,6 +254,8 @@
             th:attr="data-template=#{order.documents.issue.title('{type}')}"></h2>
         <div class="cl-dialog-body">
             <p class="cl-dialog-effect" th:text="#{order.documents.issue.effect}"></p>
+            <p class="cl-dialog-effect" th:if="${page.documents().issueNoteKey() != null}"
+               th:text="#{${page.documents().issueNoteKey()}}"></p>
             <label class="cl-check">
                 <input type="checkbox" name="send" value="true">
                 <span th:text="#{order.action.send.invoice.email}"></span>

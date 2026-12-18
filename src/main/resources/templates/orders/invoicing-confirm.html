@@ -14,6 +14,7 @@
                 <div class="cl-card">
                     <div class="cl-card-body">
                         <p th:text="#{order.documents.issue.effect}"></p>
+                        <p th:if="${issueNoteKey != null}" th:text="#{${issueNoteKey}}"></p>
                         <label class="cl-check">
                             <input type="checkbox" name="send" value="true">
                             <span th:text="#{order.action.send.invoice.email}"></span>

@@ -1,12 +1,15 @@
 package pl.commercelink.invoicing;
 
 import io.awspring.cloud.sqs.annotation.SqsListener;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrdersRepository;
+import pl.commercelink.receipts.ReceiptAttemptService;
 
+@Slf4j
 @Component
 public class InvoiceCreationEventListener {
 
@@ -16,6 +19,9 @@ public class InvoiceCreationEventListener {
     @Autowired
     private OrdersRepository ordersRepository;
 
+    @Autowired
+    private ReceiptAttemptService receiptAttemptService;
+
     @SqsListener(
             value = "order-invoicing-queue.fifo",
             maxConcurrentMessages = "1",
@@ -23,12 +29,18 @@ public class InvoiceCreationEventListener {
             pollTimeoutSeconds = "20"
     )
     public void handleMessage(InvoiceCreationRequest payload) {
-        Order order = ordersRepository.findById(payload.getStoreId(), payload.getOrderId());
+        // consistent: the request for a personal invoice is sent right after the receipt was saved on the order
+        Order order = ordersRepository.findByIdConsistently(payload.getStoreId(), payload.getOrderId());
         if (order == null) {
             return;
         }
 
         DocumentType documentType = payload.getDocumentType();
+        if (documentType == DocumentType.InvoicePersonal && !mayIssuePersonalInvoice(order)) {
+            log.warn("Personal invoice for order {} of store {} skipped: already issued, or an e-receipt is on its way",
+                    order.getOrderId(), order.getStoreId());
+            return;
+        }
         boolean sendEmail = payload.isSendEmail() && documentType != DocumentType.Order;
 
         InvoicingService.OperationResult result = invoicingService.createInvoice(order, documentType, sendEmail);
@@ -36,5 +48,14 @@ public class InvoiceCreationEventListener {
         if (result.hasError()) {
             throw new RuntimeException("Failed to create invoice for order " + order.getOrderId() + ": " + result.getErrorMessage());
         }
+    }
+
+    // a second click and a redelivered message find the invoice already there; without a receipt the invoice is the
+    // sale document itself, so an e-receipt started since the click must not get a second one next to it
+    private boolean mayIssuePersonalInvoice(Order order) {
+        if (!order.canIssuePersonalInvoice()) {
+            return false;
+        }
+        return order.hasReceipt() || !receiptAttemptService.blocksManualReceipt(order.getStoreId(), order.getOrderId());
     }
 }

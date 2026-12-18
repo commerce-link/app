@@ -509,6 +509,23 @@ class OrderDetailsTemplateTest {
     }
 
     @Test
+    void aClosedConsumerOrderWithItsReceiptStillOffersThePersonalInvoice() {
+        // given
+        Order order = order(OrderStatus.Completed);
+        order.addDocument(new Document(null, "PAR/1/2026", null, DocumentType.Receipt));
+
+        // when
+        String html = page(render(order, ADMIN));
+        String superAdmin = page(render(order, SUPER_ADMIN));
+
+        // then: the one action a read-only order page keeps in its documents card, with its dialog
+        assertThat(html).containsPattern("<a class=\"cl-menu-item\" data-cl-dialog-open=\"issue-dialog\"\\s+href=\"/dashboard/orders/[^\"]+/invoicing\\?documentType=InvoicePersonal\"")
+                .contains("id=\"issue-dialog\"")
+                .doesNotContain("data-cl-dialog-open=\"document-dialog\"");
+        assertThat(superAdmin).doesNotContain("issue-dialog");
+    }
+
+    @Test
     void theInvoiceConfirmationPageAsksTheDialogsQuestionWithTheSameCheckbox() {
         // given
         java.util.Map<String, Object> variables = new java.util.HashMap<>();
