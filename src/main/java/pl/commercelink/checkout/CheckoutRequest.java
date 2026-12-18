@@ -34,6 +34,8 @@ public class CheckoutRequest {
     private String paymentOptionId;
     @JsonProperty("discountCode")
     private String discountCode;
+    @JsonProperty("gclid")
+    private String gclid;
 
     @JsonIgnore
     public Collection<String> getCatalogIds() {
@@ -119,5 +121,9 @@ public class CheckoutRequest {
 
     public String getDiscountCode() {
         return discountCode;
+    }
+
+    public String getGclid() {
+        return gclid;
     }
 }
