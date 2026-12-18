@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import pl.commercelink.carriers.CarrierDictionary;
 import pl.commercelink.carriers.CarrierTranslator;
 import pl.commercelink.documents.Document;
+import pl.commercelink.documents.DocumentType;
 import pl.commercelink.marketplace.api.InvoiceUpdate;
 import pl.commercelink.marketplace.api.MarketplaceProvider;
 import pl.commercelink.marketplace.api.ShipmentUpdate;
@@ -16,6 +17,7 @@ import pl.commercelink.stores.MarketplaceIntegration;
 import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import pl.commercelink.stores.IntegrationType;
@@ -154,10 +156,11 @@ public class MarketplaceOrderLifecycleEventListener {
     }
 
     private Optional<InvoiceUpdate> extractInvoiceUpdate(Order order) {
+        // a consumer's invoice is issued after the receipt it belongs to: it is the document this event is about
         return order.getDocuments().stream()
                 .filter(Document::hasNumberAndLink)
                 .filter(d -> d.getType().isClosingInvoice())
-                .findFirst()
+                .min(Comparator.comparing((Document d) -> d.getType() != DocumentType.InvoicePersonal))
                 .map(d -> new InvoiceUpdate(d.getNumber(), d.getLink()));
     }
 }

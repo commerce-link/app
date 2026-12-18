@@ -331,8 +331,30 @@ public class Order {
         return Optional.of(type);
     }
 
+    /**
+     * A consumer gets one invoice per order: to the receipt that registered the sale (the one document issued after
+     * the closing one, on a completed order too), or instead of a receipt while the order has no sale document yet.
+     */
+    @DynamoDBIgnore
+    public boolean canIssuePersonalInvoice() {
+        return status != OrderStatus.Cancelled
+                && !isB2B()
+                && !isRMAReplacementOrder()
+                && getDocumentByType(DocumentType.InvoicePersonal).isEmpty()
+                && (hasReceipt() || !isInvoiced());
+    }
+
+    @DynamoDBIgnore
+    public boolean hasReceipt() {
+        return getDocumentByType(DocumentType.Receipt).isPresent();
+    }
+
     @DynamoDBIgnore
     public List<DocumentType> getIssuableDocumentTypes() {
+        if (canIssuePersonalInvoice()) {
+            return List.of(DocumentType.InvoicePersonal);
+        }
+
         if (!isB2B() || isInvoiced()) {
             return List.of();
         }

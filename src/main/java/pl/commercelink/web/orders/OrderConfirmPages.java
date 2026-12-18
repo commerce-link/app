@@ -20,7 +20,9 @@ public final class OrderConfirmPages {
     }
 
     /** Issuing an invoice: besides the question it carries the "send to the customer" checkbox of the issue dialog. */
-    public static String renderInvoicing(Model model, String orderId, DocumentType documentType, String backLabel) {
+    public static String renderInvoicing(Model model, String orderId, DocumentType documentType, String backLabel,
+                                         String noteKey) {
+        model.addAttribute("issueNoteKey", noteKey);
         model.addAttribute("orderId", orderId);
         model.addAttribute("documentType", documentType.name());
         model.addAttribute("documentLabelKey", OrderLabels.documentType(documentType));

@@ -109,6 +109,7 @@ class OrderDetailsTemplateTest {
         store.setName("Demo");
         // names the integration of a shipment typed in by hand (ShippingIntegrationNames)
         store.setConfigurationValue(pl.commercelink.stores.IntegrationType.SHIPPING_PROVIDER, "furgonetka");
+        store.setConfigurationValue(pl.commercelink.stores.IntegrationType.INVOICING_PROVIDER, "invoicing-dev");
         storeSetup.accept(store);
         if (documentsGenerationEnabled) {
             pl.commercelink.stores.WarehouseConfiguration warehouse = new pl.commercelink.stores.WarehouseConfiguration();
@@ -157,6 +158,10 @@ class OrderDetailsTemplateTest {
         billing.setName("Piotr");
         billing.setSurname("Wiśniewski");
         billing.setEmail("piotr@example.pl");
+        billing.setStreetAndNumber("Polna 1");
+        billing.setPostalCode("00-001");
+        billing.setCity("Warszawa");
+        billing.setCountry("PL");
         order.setBillingDetails(billing);
         order.addShipment(new Shipment(ShipmentType.Courier));
         return order;
@@ -506,6 +511,23 @@ class OrderDetailsTemplateTest {
         }
         assertThat(openers).as("assign SKU/supplier/warehouse and the invoice types").isGreaterThanOrEqualTo(3);
         assertThat(html).containsPattern("<a class=\"cl-menu-item\" data-cl-dialog-open=\"issue-dialog\"\\s+href=\"/dashboard/orders/[^\"]+/invoicing\\?documentType=InvoiceVat\"");
+    }
+
+    @Test
+    void aClosedConsumerOrderWithItsReceiptStillOffersThePersonalInvoice() {
+        // given
+        Order order = order(OrderStatus.Completed);
+        order.addDocument(new Document(null, "PAR/1/2026", null, DocumentType.Receipt));
+
+        // when
+        String html = page(render(order, ADMIN));
+        String superAdmin = page(render(order, SUPER_ADMIN));
+
+        // then: the one action a read-only order page keeps in its documents card, with its dialog
+        assertThat(html).containsPattern("<a class=\"cl-menu-item\" data-cl-dialog-open=\"issue-dialog\"\\s+href=\"/dashboard/orders/[^\"]+/invoicing\\?documentType=InvoicePersonal\"")
+                .contains("id=\"issue-dialog\"")
+                .doesNotContain("data-cl-dialog-open=\"document-dialog\"");
+        assertThat(superAdmin).doesNotContain("issue-dialog");
     }
 
     @Test
@@ -1731,6 +1753,21 @@ class OrderDetailsTemplateTest {
                 .contains("Niedostępne: przesyłki nie mają danych nadania")
                 .contains("Klient może dostać e-mail o zmianie statusu.");
         assertThat(html.indexOf("Klient może dostać e-mail")).isLessThan(html.indexOf("value=\"New\""));
+    }
+
+    @Test
+    void aStoreWithoutAnInvoicingSystemKeepsTheEntryGreyedWithItsReason() {
+        // given
+        Order order = order(OrderStatus.Completed);
+        order.addDocument(new Document(null, "PAR/1/2026", null, DocumentType.Receipt));
+
+        // when
+        String html = page(renderWithStore(order, store -> store.setIntegrations(new java.util.ArrayList<>())));
+
+        // then
+        assertThat(html).contains("Sklep nie ma skonfigurowanego systemu fakturowego")
+                .doesNotContain("documentType=InvoicePersonal")
+                .doesNotContain("id=\"issue-dialog\"");
     }
 
     @Test
