@@ -51,6 +51,7 @@ import pl.commercelink.shipping.ShippingIntegrationChoice;
 import pl.commercelink.shipping.ShippingIntegrationNames;
 import pl.commercelink.shipping.ShippingService;
 import pl.commercelink.starter.util.ConversionUtil;
+import pl.commercelink.stores.IntegrationType;
 import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.web.dtos.RoutedSupplierView;
@@ -590,6 +591,7 @@ public class OrderPageModelFactory {
                 next == null ? null : OrderLabels.documentType(next), OrderLabels.Option.of(issuable, OrderLabels::documentType),
                 !readOnly && goodsIssue, canIssueReceipt, canIssueReceipt ? posNeedsEmailKey : null,
                 !readOnly && (goodsIssue || !issuable.isEmpty() || canIssueReceipt) || canIssuePersonalInvoice,
+                invoicingBlockedKey(store, order),
                 issuable.contains(DocumentType.InvoicePersonal) ? issueNoteKey(order, DocumentType.InvoicePersonal) : null,
                 OrderFormats.isoDate(LocalDate.now()), closeForms(order, receipts, viewer));
     }
@@ -675,6 +677,18 @@ public class OrderPageModelFactory {
             return types;
         }
         return types.stream().filter(t -> t == DocumentType.InvoicePersonal && order.hasReceipt()).toList();
+    }
+
+    /**
+     * Why the invoicing system cannot issue anything for this order yet (null when it can). The "Wystaw" entries stay
+     * in the menu, greyed with this reason, so the operator learns what to set up; the controller refuses the same way.
+     */
+    public static String invoicingBlockedKey(Store store, Order order) {
+        if (store == null || !store.hasIntegration(IntegrationType.INVOICING_PROVIDER)) {
+            return "order.invoicing.noProvider";
+        }
+        return order.getBillingDetails() == null || !order.getBillingDetails().isProperlyFilled()
+                ? "order.invoicing.billingIncomplete" : null;
     }
 
     /** What the issue confirmation adds for this type (null for none): which of its two meanings the invoice has. */

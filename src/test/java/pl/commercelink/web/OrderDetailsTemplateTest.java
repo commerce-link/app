@@ -109,6 +109,7 @@ class OrderDetailsTemplateTest {
         store.setName("Demo");
         // names the integration of a shipment typed in by hand (ShippingIntegrationNames)
         store.setConfigurationValue(pl.commercelink.stores.IntegrationType.SHIPPING_PROVIDER, "furgonetka");
+        store.setConfigurationValue(pl.commercelink.stores.IntegrationType.INVOICING_PROVIDER, "invoicing-dev");
         storeSetup.accept(store);
         if (documentsGenerationEnabled) {
             pl.commercelink.stores.WarehouseConfiguration warehouse = new pl.commercelink.stores.WarehouseConfiguration();
@@ -157,6 +158,10 @@ class OrderDetailsTemplateTest {
         billing.setName("Piotr");
         billing.setSurname("Wiśniewski");
         billing.setEmail("piotr@example.pl");
+        billing.setStreetAndNumber("Polna 1");
+        billing.setPostalCode("00-001");
+        billing.setCity("Warszawa");
+        billing.setCountry("PL");
         order.setBillingDetails(billing);
         order.addShipment(new Shipment(ShipmentType.Courier));
         return order;
@@ -1748,6 +1753,21 @@ class OrderDetailsTemplateTest {
                 .contains("Niedostępne: przesyłki nie mają danych nadania")
                 .contains("Klient może dostać e-mail o zmianie statusu.");
         assertThat(html.indexOf("Klient może dostać e-mail")).isLessThan(html.indexOf("value=\"New\""));
+    }
+
+    @Test
+    void aStoreWithoutAnInvoicingSystemKeepsTheEntryGreyedWithItsReason() {
+        // given
+        Order order = order(OrderStatus.Completed);
+        order.addDocument(new Document(null, "PAR/1/2026", null, DocumentType.Receipt));
+
+        // when
+        String html = page(renderWithStore(order, store -> store.setIntegrations(new java.util.ArrayList<>())));
+
+        // then
+        assertThat(html).contains("Sklep nie ma skonfigurowanego systemu fakturowego")
+                .doesNotContain("documentType=InvoicePersonal")
+                .doesNotContain("id=\"issue-dialog\"");
     }
 
     @Test
