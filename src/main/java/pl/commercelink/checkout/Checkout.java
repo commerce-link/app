@@ -208,6 +208,7 @@ public class Checkout {
         Basket basket = Basket.builder(store)
                 .withSource(new OrderSource("", OrderSourceType.WebStore))
                 .withAffiliateId(req.getAffiliateId())
+                .withGclid(req.getGclid())
                 .withBillingDetails(req.getBillingDetails())
                 .withShippingDetails(req.getShippingDetails())
                 .withBasketItems(basketItems)

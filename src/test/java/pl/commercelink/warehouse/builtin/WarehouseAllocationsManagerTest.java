@@ -13,6 +13,7 @@ import pl.commercelink.inventory.deliveries.AllocationKey;
 import pl.commercelink.inventory.deliveries.AllocationType;
 import pl.commercelink.inventory.deliveries.DeliveryItem;
 import pl.commercelink.orders.FulfilmentStatus;
+import pl.commercelink.orders.fulfilment.FulfilmentItem;
 
 import java.util.HashMap;
 import java.util.List;
@@ -21,6 +22,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -647,5 +649,37 @@ class WarehouseAllocationsManagerTest {
         item.setRequestedQty(5);
         item.setAllocations(List.of(allocation));
         return item;
+    }
+
+    @Test
+    void restockItemsAreCreatedInAllocation() {
+        // given
+        FulfilmentItem accepted = mock(FulfilmentItem.class);
+        when(accepted.isAccepted()).thenReturn(true);
+        WarehouseItem created = new WarehouseItem(STORE_ID, PROVIDER, "Memory", "RAM", EAN_A, SHARED_MFN, 80, 5);
+        when(warehouseItemFactory.create(STORE_ID, accepted)).thenReturn(created);
+
+        // when
+        List<WarehouseItem> items = warehouseAllocationsManager.create(STORE_ID, List.of(accepted));
+
+        // then
+        assertThat(items).containsExactly(created);
+        assertThat(created.getStatus()).isEqualTo(FulfilmentStatus.Allocation);
+        verify(warehouseRepository).batchSave(List.of(created));
+    }
+
+    @Test
+    void restockItemWithoutAManufacturerCodeStaysNew() {
+        // given
+        FulfilmentItem accepted = mock(FulfilmentItem.class);
+        when(accepted.isAccepted()).thenReturn(true);
+        WarehouseItem created = new WarehouseItem(STORE_ID, PROVIDER, "Memory", "RAM", EAN_A, null, 80, 5);
+        when(warehouseItemFactory.create(STORE_ID, accepted)).thenReturn(created);
+
+        // when
+        warehouseAllocationsManager.create(STORE_ID, List.of(accepted));
+
+        // then
+        assertThat(created.getStatus()).isEqualTo(FulfilmentStatus.New);
     }
 }

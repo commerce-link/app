@@ -349,6 +349,20 @@ class CheckoutDiscountTest {
                 .containsExactly(tuple(100000, 1));
     }
 
+    @Test
+    void checkoutBasketKeepsTheGclidOfTheRequest() {
+        // given
+        Map<String, Object> body = validRequest("pim-gpu");
+        body.put("gclid", "Cj0KCQiA-gclid");
+
+        // when
+        checkout.create(STORE_ID, request(body));
+
+        // then
+        verify(basketsRepository, times(2)).save(savedBasket.capture());
+        assertThat(savedBasket.getValue().getGclid()).isEqualTo("Cj0KCQiA-gclid");
+    }
+
     private static int charged(PaymentRequest request) {
         int lines = request.lineItems().stream().mapToInt(l -> l.amount() * l.quantity()).sum();
         return lines + (request.shippingItem() == null ? 0 : request.shippingItem().amount());

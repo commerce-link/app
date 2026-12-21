@@ -21,6 +21,7 @@ import pl.commercelink.products.ProductCatalog;
 import pl.commercelink.products.ProductCatalogRepository;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.orders.fulfilment.FulfilmentForm;
+import pl.commercelink.orders.fulfilment.FulfilmentItem;
 import pl.commercelink.orders.fulfilment.ManualWarehouseFulfilment;
 import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.warehouse.RestockPriceCategory;
@@ -369,10 +370,24 @@ class WarehouseController {
 
     @PostMapping("/dashboard/warehouse/fulfilment/commit")
     @PreAuthorize("hasRole('ADMIN')")
-    String handleFulfilment(@ModelAttribute FulfilmentForm form) {
-        manualWarehouseFulfilment.accept(getStoreId(), form);
+    String handleFulfilment(@ModelAttribute FulfilmentForm form, Locale locale, RedirectAttributes ra) {
+        List<FulfilmentItem> accepted = form.getAcceptedFulfilmentItems();
+        if (accepted.isEmpty()) {
+            return refuse(ra, locale, "/dashboard/warehouse", "warehouse.restock.error.empty");
+        }
+        if (accepted.stream().anyMatch(item -> item.getAllocation().getOrderItemQty() < 1)) {
+            return refuse(ra, locale, "/dashboard/warehouse", "warehouse.restock.error.qty");
+        }
+        List<WarehouseItem> created = manualWarehouseFulfilment.accept(getStoreId(), form);
+
+        List<WarehouseItem> allocated = created.stream().filter(WarehouseItem::isInAllocation).toList();
+        int units = allocated.stream().mapToInt(WarehouseItem::getQty).sum();
+        int leftAsNew = created.size() - allocated.size();
+        ra.addFlashAttribute("settingsSavedMessage", leftAsNew == 0
+                ? msg(locale, "warehouse.restock.done", allocated.size(), units)
+                : msg(locale, "warehouse.restock.done.partial", allocated.size(), units, leftAsNew));
         // fixed, not the form's redirectUrl: a posted value must not choose where the browser goes (spec B1)
-        return "redirect:/dashboard/warehouse?statuses=New";
+        return "redirect:/dashboard/warehouse?statuses=Allocation";
     }
 
     private String getStoreId() {

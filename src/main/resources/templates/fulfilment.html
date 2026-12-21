@@ -367,8 +367,12 @@
                     </div>
                     <div class="cl-card-footer is-stacked">
                         <p class="cl-help is-warn" id="select-reason" data-cl-select-reason hidden th:text="#{fulfilment.select.reason}"></p>
-                        <button type="submit" class="cl-button is-primary" data-cl-needs-selection data-help="select-help-commit"
+                        <button th:if="${page.isOrders()}" type="submit" class="cl-button is-primary" data-cl-needs-selection data-help="select-help-commit"
                                 th:formaction="@{${page.actions().commit()}}" aria-describedby="select-help-commit" th:text="#{fulfilment.select.commit}"></button>
+                        <!--/* a restock is saved from the quantities dialog below: this button only opens it (dialog.js) */-->
+                        <button th:unless="${page.isOrders()}" type="button" class="cl-button is-primary" data-cl-needs-selection data-help="select-help-commit"
+                                data-cl-dialog-open="restock-quantities" aria-haspopup="dialog" aria-describedby="select-help-commit"
+                                th:text="#{fulfilment.select.commit.restock}"></button>
                         <p class="cl-help" id="select-help-commit" th:text="#{${page.commitHelpKey()}}"></p>
                         <th:block th:if="${page.actions().canContinue()}">
                             <button type="submit" class="cl-button" data-cl-needs-selection data-help="select-help-continue"
@@ -385,10 +389,72 @@
                     </div>
                 </section>
             </aside>
+
+            <!--/* The restock's last step: one row per offer that won its product, grouped by supplier, with the quantity to
+                   order. Every cell holds one element: on a phone the table turns into cards whose cells are a label / value
+                   grid, where a second child would land in the label column. fulfilment-select.js fills it when it opens, keeps the values and totals in step and writes each
+                   quantity into the entries[...] fields at submit; the inputs themselves have no name. Enter in a quantity
+                   field saves nothing, as in every field of this form: only the button does. */-->
+            <dialog th:unless="${page.isOrders()}" class="cl-dialog is-form is-wide" id="restock-quantities" aria-labelledby="restock-quantities-title"
+                    data-cl-quantities
+                    th:attr="data-error=#{fulfilment.select.quantities.error}, data-over=#{fulfilment.select.quantities.over},
+                             data-qty-label=#{fulfilment.select.quantities.qty.label}, data-pieces=#{fulfilment.select.quantities.pieces},
+                             data-codes=#{fulfilment.select.quantities.codes}">
+                <h2 class="cl-dialog-title" id="restock-quantities-title" th:text="#{fulfilment.select.quantities.title}"></h2>
+                <div class="cl-dialog-body">
+                    <p class="cl-dialog-effect" th:text="#{fulfilment.select.quantities.lead}"></p>
+                    <table class="cl-table is-compact cl-restock-quantities">
+                        <caption class="cl-visually-hidden" th:text="#{fulfilment.select.quantities.title}"></caption>
+                        <thead>
+                        <tr>
+                            <th scope="col" th:text="#{fulfilment.select.quantities.column.product}"></th>
+                            <th scope="col" class="is-numeric" th:text="#{fulfilment.select.quantities.column.net}"></th>
+                            <th scope="col" class="is-numeric" th:text="#{fulfilment.select.quantities.column.stock}"></th>
+                            <th scope="col" class="is-numeric" th:text="#{fulfilment.select.quantities.column.qty}"></th>
+                            <th scope="col" class="is-numeric" th:text="#{fulfilment.select.quantities.column.value}"></th>
+                        </tr>
+                        </thead>
+                        <tfoot>
+                        <tr>
+                            <th scope="row" colspan="4" th:text="#{fulfilment.select.quantities.total}"></th>
+                            <td class="is-numeric"><span><strong data-cl-quantities-total>0,00</strong> <span class="cl-unit" th:text="#{fulfilment.select.unit.currency}"></span></span></td>
+                        </tr>
+                        </tfoot>
+                    </table>
+                    <template data-cl-quantities-group>
+                        <tbody>
+                        <tr class="cl-table-group">
+                            <th scope="rowgroup" colspan="4" data-supplier></th>
+                            <td class="is-numeric" th:attr="data-label=#{fulfilment.select.quantities.column.value}"><span><span data-subtotal></span> <span class="cl-unit" th:text="#{fulfilment.select.unit.currency}"></span></span></td>
+                        </tr>
+                        </tbody>
+                    </template>
+                    <template data-cl-quantities-row>
+                        <tr>
+                            <th scope="row" class="cl-table-key"><span data-name></span><span class="cl-table-sub" data-codes></span></th>
+                            <td class="is-numeric" th:attr="data-label=#{fulfilment.select.quantities.column.net}"><span><span data-net></span> <span class="cl-unit" th:text="#{fulfilment.select.unit.currency}"></span></span></td>
+                            <td class="is-numeric" data-stock th:attr="data-label=#{fulfilment.select.quantities.column.stock}"></td>
+                            <td class="is-numeric cl-restock-qty" th:attr="data-label=#{fulfilment.select.quantities.column.qty}">
+                                <div>
+                                    <input class="cl-input is-qty" type="text" inputmode="numeric" autocomplete="off">
+                                    <p class="cl-field-error" hidden></p>
+                                    <p class="cl-help is-warn" hidden></p>
+                                </div>
+                            </td>
+                            <td class="is-numeric" th:attr="data-label=#{fulfilment.select.quantities.column.value}"><span><span data-value></span> <span class="cl-unit" th:text="#{fulfilment.select.unit.currency}"></span></span></td>
+                        </tr>
+                    </template>
+                </div>
+                <div class="cl-dialog-actions">
+                    <button type="submit" class="cl-button is-primary" data-cl-quantities-submit th:text="#{fulfilment.select.quantities.submit}"></button>
+                    <button type="button" class="cl-button" data-cl-dialog-close th:text="#{fulfilment.select.quantities.back}"></button>
+                </div>
+            </dialog>
         </form>
     </div>
 </section>
 <script th:src="@{/js/submit-once.js}" defer></script>
+<script th:if="${!page.isOrders()}" th:src="@{/js/dialog.js}" defer></script>
 <script th:src="@{/js/fulfilment-select.js}" defer></script>
 </div>
 
