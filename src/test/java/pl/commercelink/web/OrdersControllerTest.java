@@ -6119,6 +6119,26 @@ class OrdersControllerTest {
         }
 
         @Test
+        void aRequestTheQueueRefusesIsAnsweredWithAMessageNotAnError() {
+            // given: the queue answers a repeated request with an error
+            Order order = order(OrderStatus.Completed);
+            order.setBillingDetails(new BillingDetails());
+            order.addDocument(new Document(null, "PAR/1", null, DocumentType.Receipt));
+            readyForInvoicing(order);
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            doThrow(new IllegalStateException("MD5 returned by SQS does not match"))
+                    .when(invoiceCreationEventPublisher).publish(order, DocumentType.InvoicePersonal, false);
+            RedirectAttributesModelMap issue = new RedirectAttributesModelMap();
+
+            // when
+            String view = ordersController.createInvoice(ORDER_ID, DocumentType.InvoicePersonal, false, polish, issue);
+
+            // then
+            assertThat(view).isEqualTo("redirect:/dashboard/orders/" + ORDER_ID);
+            assertThat(flash(issue)).containsEntry("errorMessage", "order.invoicing.notOrdered");
+        }
+
+        @Test
         void noInvoiceWithoutAnInvoicingSystem() {
             // given
             Order order = order(OrderStatus.Delivered);

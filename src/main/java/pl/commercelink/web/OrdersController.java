@@ -1001,7 +1001,14 @@ public class OrdersController extends BaseController {
             return refuse(redirectAttributes, orderId, refusal, locale);
         }
 
-        invoiceCreationEventPublisher.publish(order, documentType, send);
+        try {
+            invoiceCreationEventPublisher.publish(order, documentType, send);
+        } catch (RuntimeException e) {
+            // the queue drops a second request for the same document within five minutes, and may answer it with an
+            // error when its "send to the customer" differs from the first one's
+            log.error("Invoice {} for order {} of store {} could not be ordered", documentType, orderId, getStoreId(), e);
+            return refuse(redirectAttributes, orderId, "order.invoicing.notOrdered", locale);
+        }
         issueStarted(redirectAttributes, orderId, "order.documents.issue.started", locale);
 
         return details(orderId);
