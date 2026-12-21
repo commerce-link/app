@@ -349,6 +349,20 @@ class BasketsRestApiTest {
     }
 
     @Test
+    void basketKeepsTheGclidOfTheRequest() {
+        // given
+        givenItems();
+        when(req.getGclid()).thenReturn("Cj0KCQiA-gclid");
+
+        // when
+        basketsRestApi.createBasket(req, STORE_ID, false);
+
+        // then
+        verify(basketsRepository).save(savedBasket.capture());
+        assertThat(savedBasket.getValue().getGclid()).isEqualTo("Cj0KCQiA-gclid");
+    }
+
+    @Test
     void responseJsonKeepsIdAndInvoiceNoAndListsPrices() throws Exception {
         // given
         givenItems();

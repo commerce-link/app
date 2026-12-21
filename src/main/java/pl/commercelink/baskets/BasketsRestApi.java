@@ -79,6 +79,7 @@ public class BasketsRestApi {
     private void fillBasket(Basket basket, CheckoutRequest req) {
         basket.setDeliveryOptionId(req.getDeliveryOptionId());
         basket.setAffiliateId(req.getAffiliateId());
+        basket.setGclid(req.getGclid());
 
         if(!Objects.isNull(req.getBillingDetails())){
             basket.setBillingDetails(req.getBillingDetails());

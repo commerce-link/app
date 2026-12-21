@@ -6,6 +6,7 @@ import pl.commercelink.inventory.supplier.SupplierRegistry;
 import pl.commercelink.orders.OrderItem;
 import pl.commercelink.stores.SupplierScope;
 import pl.commercelink.warehouse.builtin.WarehouseAllocationsManager;
+import pl.commercelink.warehouse.builtin.WarehouseItem;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -28,16 +29,16 @@ public class ManualWarehouseFulfilment {
                 .withExcludedSupplier(SupplierRegistry.OTHER)
                 .withFulfilmentUnderCost()
                 .build();
-        return new FulfilmentForm("warehouse", "redirect:/dashboard/warehouse?statuses=New", generator.runWithGrouping(orderItems));
+        return new FulfilmentForm("warehouse", "redirect:/dashboard/warehouse?statuses=Allocation", generator.runWithGrouping(orderItems));
     }
 
-    public void accept(String storeId, FulfilmentForm form) {
+    public List<WarehouseItem> accept(String storeId, FulfilmentForm form) {
         List<FulfilmentItem> fulfilments = form.getAcceptedFulfilmentItems()
                 .stream()
                 .filter(FulfilmentItem::isAccepted)
                 .collect(Collectors.toList());
 
-        warehouseAllocationsManager.create(storeId, fulfilments);
+        return warehouseAllocationsManager.create(storeId, fulfilments);
     }
 
 }

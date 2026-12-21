@@ -36,14 +36,19 @@ public class WarehouseAllocationsManager {
                 .collect(Collectors.toList());
     }
 
-    public void create(String storeId, List<FulfilmentItem> items) {
+    /** The restock's items, in allocation at once; one without the codes "Skieruj do alokacji" requires stays New. */
+    public List<WarehouseItem> create(String storeId, List<FulfilmentItem> items) {
         List<WarehouseItem> warehouseItems = items
                 .stream()
                 .filter(FulfilmentItem::isAccepted)
                 .map(c -> createWarehouseItemFromFulfilmentItem(storeId, c))
                 .collect(Collectors.toList());
+        warehouseItems.stream()
+                .filter(WarehouseItem::isReadyForAllocation)
+                .forEach(WarehouseItem::markAsInAllocation);
 
         warehouseRepository.batchSave(warehouseItems);
+        return warehouseItems;
     }
 
     public void schedule(String storeId, List<String> itemIds) {
