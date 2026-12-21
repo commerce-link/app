@@ -1756,17 +1756,21 @@ class OrderDetailsTemplateTest {
     }
 
     @Test
-    void aStoreWithoutAnInvoicingSystemKeepsTheEntryGreyedWithItsReason() {
+    void aStoreWithoutAnInvoicingSystemOffersNoPersonalInvoiceAndGreysTheBusinessOnes() {
         // given
-        Order order = order(OrderStatus.Completed);
-        order.addDocument(new Document(null, "PAR/1/2026", null, DocumentType.Receipt));
+        Order closedConsumer = order(OrderStatus.Completed);
+        closedConsumer.addDocument(new Document(null, "PAR/1/2026", null, DocumentType.Receipt));
 
         // when
-        String html = page(renderWithStore(order, store -> store.setIntegrations(new java.util.ArrayList<>())));
+        String consumer = page(renderWithStore(closedConsumer, store -> store.setIntegrations(new java.util.ArrayList<>())));
+        String business = page(renderWithStore(b2bOrder(OrderStatus.Realization),
+                store -> store.setIntegrations(new java.util.ArrayList<>())));
 
-        // then
-        assertThat(html).contains("Sklep nie ma skonfigurowanego systemu fakturowego")
-                .doesNotContain("documentType=InvoicePersonal")
+        // then: no dead "Wystaw" on the closed consumer order; the business entries say what to set up
+        assertThat(consumer).doesNotContain("id=\"issue-menu\"").doesNotContain("id=\"issue-dialog\"")
+                .doesNotContain("Sklep nie ma skonfigurowanego systemu fakturowego");
+        assertThat(business).contains("Sklep nie ma skonfigurowanego systemu fakturowego")
+                .doesNotContain("documentType=InvoiceVat")
                 .doesNotContain("id=\"issue-dialog\"");
     }
 

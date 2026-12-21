@@ -200,26 +200,6 @@ class InvoicingServiceTest {
     }
 
     @Test
-    @DisplayName("no personal invoice after a return: the returned item's price is gone from the order")
-    void noPersonalInvoiceAfterAReturn() {
-        // given
-        Order order = orderWithFilledBillingDetails();
-        order.addDocument(new Document("order-1-R1", "PAR/7/2026", null, DocumentType.Receipt, LocalDate.of(2026, 12, 1)));
-        OrderItem returned = new OrderItem();
-        returned.markAsReturned();
-        when(storesRepository.findById(STORE_ID)).thenReturn(store);
-        when(store.getInvoicingConfiguration()).thenReturn(invoicingConfiguration);
-        when(orderItemsRepository.findByOrderId(ORDER_ID)).thenReturn(List.of(returned));
-
-        // when
-        InvoicingService.OperationResult result = invoicingService.createInvoice(order, DocumentType.InvoicePersonal, false);
-
-        // then
-        assertThat(result.hasError()).isTrue();
-        verifyNoInteractions(invoicingProvider);
-    }
-
-    @Test
     @DisplayName("an invoice of any other type is issued to no receipt")
     void aBusinessInvoiceNamesNoReceipt() {
         // given

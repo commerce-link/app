@@ -27,7 +27,7 @@ import pl.commercelink.documents.DocumentType;
 import pl.commercelink.inventory.Inventory;
 import pl.commercelink.inventory.InventoryView;
 import pl.commercelink.invoicing.InvoiceCreationEventPublisher;
-import pl.commercelink.invoicing.InvoicingService;
+import pl.commercelink.invoicing.InvoiceIssueRefusal;
 import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.externaloffers.ExternalOfferLinking;
 import pl.commercelink.orders.*;
@@ -828,24 +828,12 @@ public class OrdersController extends BaseController {
                 actionPath, "/dashboard/orders/" + order.getOrderId(), destructive), orderPageTitle(order, locale));
     }
 
-    /** Why "Wystaw" cannot issue this document for the order now (null when it can); the menu leaves the type out too. */
+    /** Why "Wystaw" cannot issue this document for the order now (null when it can); the menu goes by the same rule. */
     private String invoicingRefusal(Order order, DocumentType type) {
-        if (!order.getIssuableDocumentTypes().contains(type)) {
-            return "error.message.no.eligible.invoice.to.create";
-        }
-        // an e-receipt attempt is issuing, fiscalised or closed by hand: it is the sale's document, and an invoice
-        // from the invoicing system would be a second one for the same sale, unless it is issued to that receipt
-        boolean blocksManualReceipt = receiptAttemptService.blocksManualReceipt(getStoreId(), order.getOrderId());
-        if (!OrderPageModelFactory.issuableDocumentTypes(order, blocksManualReceipt).contains(type)) {
-            return type == DocumentType.InvoicePersonal ? "receipts.invoicing.personal.wait" : "receipts.invoicing.blocked";
-        }
-        String blocked = OrderPageModelFactory.invoicingBlockedKey(storesRepository.findById(getStoreId()), order);
-        if (blocked != null) {
-            return blocked;
-        }
-        boolean afterReturn = type == DocumentType.InvoicePersonal
-                && InvoicingService.hasReturnedItems(orderItemsRepository.findByOrderId(order.getOrderId()));
-        return afterReturn ? InvoicingService.PERSONAL_INVOICE_AFTER_RETURN : null;
+        return InvoiceIssueRefusal.of(order, type, storesRepository.findById(getStoreId()),
+                        orderItemsRepository.findByOrderId(order.getOrderId()),
+                        receiptAttemptService.blocksManualReceipt(getStoreId(), order.getOrderId()))
+                .map(InvoiceIssueRefusal::getMessageKey).orElse(null);
     }
 
     @PostMapping("/dashboard/orders/{orderId}/add-items")
