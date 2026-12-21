@@ -9,6 +9,9 @@ import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrdersRepository;
 import pl.commercelink.receipts.ReceiptAttemptService;
+import pl.commercelink.stores.StoresRepository;
+
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -22,6 +25,9 @@ public class InvoiceCreationEventListener {
 
     @Autowired
     private OrderItemsRepository orderItemsRepository;
+
+    @Autowired
+    private StoresRepository storesRepository;
 
     @Autowired
     private ReceiptAttemptService receiptAttemptService;
@@ -40,9 +46,10 @@ public class InvoiceCreationEventListener {
         }
 
         DocumentType documentType = payload.getDocumentType();
-        if (documentType == DocumentType.InvoicePersonal && !mayIssuePersonalInvoice(order)) {
-            log.warn("Personal invoice for order {} of store {} skipped: already issued, an e-receipt is on its way, or an item was returned",
-                    order.getOrderId(), order.getStoreId());
+        Optional<InvoiceIssueRefusal> refusal = personalInvoiceRefusal(order, documentType);
+        if (refusal.isPresent()) {
+            log.warn("Personal invoice for order {} of store {} skipped: {}",
+                    order.getOrderId(), order.getStoreId(), refusal.get());
             return;
         }
         boolean sendEmail = payload.isSendEmail() && documentType != DocumentType.Order;
@@ -54,16 +61,15 @@ public class InvoiceCreationEventListener {
         }
     }
 
-    // a second click and a redelivered message find the invoice already there; without a receipt the invoice is the
-    // sale document itself, so an e-receipt started since the click must not get a second one next to it; a return
-    // recorded since the click is the refusal the page gives, not a failure to alert on
-    private boolean mayIssuePersonalInvoice(Order order) {
-        if (!order.canIssuePersonalInvoice()) {
-            return false;
+    // What the page refuses is skipped here, not failed: a second click and a redelivered message find the invoice
+    // already there, and an e-receipt or a return may have come since the click. The other types are checked by the
+    // service alone, as before.
+    private Optional<InvoiceIssueRefusal> personalInvoiceRefusal(Order order, DocumentType documentType) {
+        if (documentType != DocumentType.InvoicePersonal) {
+            return Optional.empty();
         }
-        if (!order.hasReceipt() && receiptAttemptService.blocksManualReceipt(order.getStoreId(), order.getOrderId())) {
-            return false;
-        }
-        return !InvoicingService.hasReturnedItems(orderItemsRepository.findByOrderId(order.getOrderId()));
+        return InvoiceIssueRefusal.of(order, documentType, storesRepository.findById(order.getStoreId()),
+                orderItemsRepository.findByOrderId(order.getOrderId()),
+                receiptAttemptService.blocksManualReceipt(order.getStoreId(), order.getOrderId()));
     }
 }

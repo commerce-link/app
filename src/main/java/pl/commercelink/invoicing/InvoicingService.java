@@ -33,8 +33,6 @@ import java.util.stream.Collectors;
 @Service
 public class InvoicingService {
 
-    public static final String PERSONAL_INVOICE_AFTER_RETURN = "order.invoicing.personal.afterReturn";
-
     @Autowired
     private StoresRepository storesRepository;
 
@@ -113,10 +111,6 @@ public class InvoicingService {
         }
 
         List<OrderItem> orderItems = orderItemsRepository.findByOrderId(order.getOrderId());
-
-        if (documentType == DocumentType.InvoicePersonal && hasReturnedItems(orderItems)) {
-            return new OperationResult(null, null, null, "A personal invoice cannot be issued after a return");
-        }
 
         LocalDate sellDate = getSellDate(order, documentType);
 
@@ -260,14 +254,6 @@ public class InvoicingService {
         return order.getDocumentByType(DocumentType.Receipt)
                 .map(receipt -> new ReceiptReference(receipt.getId(), receipt.getNumber()))
                 .orElse(null);
-    }
-
-    /**
-     * A returned item is priced at 0, so an invoice built from the order would no longer say what was sold (and what
-     * its receipt says), and the app issues no correction that would explain the difference.
-     */
-    public static boolean hasReturnedItems(List<OrderItem> orderItems) {
-        return orderItems.stream().anyMatch(OrderItem::isReturned);
     }
 
     private LocalDate getSellDate(Order order, DocumentType documentType) {
