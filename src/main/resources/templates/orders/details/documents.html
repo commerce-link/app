@@ -8,7 +8,7 @@
          th:with="documents=${page.documents()}">
     <div class="cl-card-head">
         <h2 class="cl-card-title" id="documents-title" th:text="#{order.card.documents}"></h2>
-        <div class="cl-card-actions" th:unless="${page.readOnly()}">
+        <div class="cl-card-actions" th:if="${!page.readOnly() or documents.canIssue()}">
             <button th:if="${documents.canAdd()}" type="button" class="cl-button" data-cl-dialog-open="document-dialog">
                 <span class="icon is-small" aria-hidden="true"><i class="fas fa-plus"></i></span>
                 <span th:text="#{order.documents.add}"></span>
@@ -50,8 +50,15 @@
                            th:text="#{order.documents.goods.issue}"></a>
                     </li>
                     <!--/* without JavaScript the link leads to the confirmation page with the same checkbox */-->
+                    <!--/* no invoicing system or incomplete billing details: greyed with what to do first (the server refuses too) */-->
                     <li th:each="type : ${documents.issuable()}">
-                        <a class="cl-menu-item" data-cl-dialog-open="issue-dialog"
+                        <button th:if="${documents.issueBlockedKey() != null}" type="button" class="cl-menu-item"
+                                aria-disabled="true">
+                            <span th:text="#{${type.labelKey()}}"></span>
+                            <span class="cl-menu-reason" th:text="#{${documents.issueBlockedKey()}}"></span>
+                        </button>
+                        <a th:unless="${documents.issueBlockedKey() != null}"
+                           class="cl-menu-item" data-cl-dialog-open="issue-dialog"
                            th:href="@{/dashboard/orders/{o}/invoicing(o=${page.orderId()}, documentType=${type.value().name()})}"
                            th:attr="data-document-type=${type.value().name()}, data-label=#{${type.labelKey()}}"
                            th:text="#{${type.labelKey()}}"></a>
@@ -254,6 +261,8 @@
             th:attr="data-template=#{order.documents.issue.title('{type}')}"></h2>
         <div class="cl-dialog-body">
             <p class="cl-dialog-effect" th:text="#{order.documents.issue.effect}"></p>
+            <p class="cl-dialog-effect" th:if="${page.documents().issueNoteKey() != null}"
+               th:text="#{${page.documents().issueNoteKey()}}"></p>
             <label class="cl-check">
                 <input type="checkbox" name="send" value="true">
                 <span th:text="#{order.action.send.invoice.email}"></span>

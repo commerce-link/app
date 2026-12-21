@@ -27,6 +27,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -119,7 +120,8 @@ public class InvoicingService {
         } else if (documentType == DocumentType.InvoiceFinal) {
             op = createFinalInvoice(store, order, sellDate, invoicingConfiguration, send);
         } else {
-            op = createInvoice(store, order, documentType.toInvoiceKind(), sellDate, orderItems, invoicingConfiguration, send);
+            op = createInvoice(store, order, documentType.toInvoiceKind(), sellDate, orderItems, invoicingConfiguration,
+                    receiptOf(order, documentType), send);
         }
 
         if (op.hasError()) {
@@ -213,6 +215,7 @@ public class InvoicingService {
             LocalDate sellDate,
             List<OrderItem> orderItems,
             InvoicingConfiguration invoicingConfiguration,
+            ReceiptReference receipt,
             boolean send
     ) {
         InvoicingProvider invoicingProvider = invoicingProviderFactory.get(store);
@@ -229,6 +232,7 @@ public class InvoicingService {
                 .paidAmount(order.getPaidAmount())
                 .paymentTerms(invoicingConfiguration.getPaymentTerms())
                 .splitPaymentsEnabled(invoicingConfiguration.isSplitPaymentsEnabled())
+                .receipt(receipt)
                 .send(send)
                 .build()
         );
@@ -238,7 +242,29 @@ public class InvoicingService {
         return new OperationResult(invoice.id(), invoice.number(), invoice.viewUrl(), null);
     }
 
+    /**
+     * A consumer's invoice names the receipt that registered the sale, so the invoicing system links the two instead
+     * of counting the sale twice. An e-receipt's document id is the key it was issued under; a receipt typed in by hand
+     * has only its number.
+     */
+    private static ReceiptReference receiptOf(Order order, DocumentType documentType) {
+        if (documentType != DocumentType.InvoicePersonal) {
+            return null;
+        }
+        return order.getDocumentByType(DocumentType.Receipt)
+                .map(receipt -> new ReceiptReference(receipt.getId(), receipt.getNumber()))
+                .orElse(null);
+    }
+
     private LocalDate getSellDate(Order order, DocumentType documentType) {
+        // the sale an invoice to a receipt documents happened when the receipt was issued
+        Optional<LocalDate> receiptDate = documentType == DocumentType.InvoicePersonal
+                ? order.getDocumentByType(DocumentType.Receipt).map(Document::getIssuedAt)
+                : Optional.empty();
+        if (receiptDate.isPresent()) {
+            return receiptDate.get();
+        }
+
         LocalDate sellDate;
         if (documentType == DocumentType.InvoiceAdvance) {
             sellDate = order.getOrderedAt().toLocalDate();

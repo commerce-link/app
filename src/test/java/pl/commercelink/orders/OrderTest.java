@@ -129,11 +129,13 @@ class OrderTest {
     }
 
     @Test
-    @DisplayName("getIssuableDocumentTypes returns empty for non-B2B order")
-    void returnsEmptyForNonB2B() {
+    @DisplayName("getIssuableDocumentTypes offers a non-B2B order the personal invoice only")
+    void offersANonB2BOrderThePersonalInvoiceOnly() {
+        // given
         Order order = b2cOrder();
 
-        assertThat(order.getIssuableDocumentTypes()).isEmpty();
+        // when / then
+        assertThat(order.getIssuableDocumentTypes()).containsExactly(DocumentType.InvoicePersonal);
     }
 
     @Test
@@ -217,6 +219,64 @@ class OrderTest {
 
         // when / then
         assertThat(order.isFullyPaid()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a consumer order with a receipt can get a personal invoice, in any status but cancelled")
+    void personalInvoiceIsIssuedToTheReceipt() {
+        // given
+        Order open = b2cOrder();
+        open.addDocument(receiptDocument());
+        Order completed = b2cOrder();
+        completed.setStatus(OrderStatus.Completed);
+        completed.addDocument(receiptDocument());
+        Order cancelled = b2cOrder();
+        cancelled.setStatus(OrderStatus.Cancelled);
+        cancelled.addDocument(receiptDocument());
+
+        // when / then
+        assertThat(open.getIssuableDocumentTypes()).containsExactly(DocumentType.InvoicePersonal);
+        assertThat(completed.getIssuableDocumentTypes()).containsExactly(DocumentType.InvoicePersonal);
+        assertThat(cancelled.canIssuePersonalInvoice()).isFalse();
+        assertThat(cancelled.getIssuableDocumentTypes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a consumer order without a sale document gets the personal invoice instead of a receipt")
+    void personalInvoiceIsIssuedInsteadOfAReceipt() {
+        // given
+        Order withoutReceipt = b2cOrder();
+        Order completed = b2cOrder();
+        completed.setStatus(OrderStatus.Completed);
+
+        // when / then
+        assertThat(withoutReceipt.hasReceipt()).isFalse();
+        assertThat(withoutReceipt.getIssuableDocumentTypes()).containsExactly(DocumentType.InvoicePersonal);
+        assertThat(completed.getIssuableDocumentTypes()).containsExactly(DocumentType.InvoicePersonal);
+    }
+
+    @Test
+    @DisplayName("no personal invoice for a business order, or when one is already there with or without a receipt")
+    void personalInvoiceIsIssuedOnce() {
+        // given
+        Order insteadOfReceipt = b2cOrder();
+        insteadOfReceipt.addDocument(new Document("inv-2", "FV/2/2026", null, DocumentType.InvoicePersonal));
+        Order business = b2bOrder();
+        business.addDocument(receiptDocument());
+        Order invoiced = b2cOrder();
+        invoiced.addDocument(receiptDocument());
+        invoiced.addDocument(new Document("inv-1", "FV/1/2026", null, DocumentType.InvoicePersonal));
+
+        // when / then
+        assertThat(insteadOfReceipt.canIssuePersonalInvoice()).isFalse();
+        assertThat(insteadOfReceipt.getIssuableDocumentTypes()).isEmpty();
+        assertThat(business.canIssuePersonalInvoice()).isFalse();
+        assertThat(invoiced.canIssuePersonalInvoice()).isFalse();
+        assertThat(invoiced.getIssuableDocumentTypes()).isEmpty();
+    }
+
+    private Document receiptDocument() {
+        return new Document("order-1-R1", "PAR/1/2026", null, DocumentType.Receipt);
     }
 
     private Order b2bOrder() {

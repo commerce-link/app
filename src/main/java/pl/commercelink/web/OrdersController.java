@@ -27,6 +27,7 @@ import pl.commercelink.documents.DocumentType;
 import pl.commercelink.inventory.Inventory;
 import pl.commercelink.inventory.InventoryView;
 import pl.commercelink.invoicing.InvoiceCreationEventPublisher;
+import pl.commercelink.invoicing.InvoiceIssueRefusal;
 import pl.commercelink.externaloffers.ExternalOfferLinking;
 import pl.commercelink.orders.*;
 import pl.commercelink.orders.filters.model.OrderFilter;
@@ -824,9 +825,12 @@ public class OrdersController extends BaseController {
                 actionPath, "/dashboard/orders/" + order.getOrderId(), destructive), orderPageTitle(order, locale));
     }
 
-    /** The type is issuable now: the same check the invoicing menu and the no-JS confirmation both rely on. */
-    private boolean issuable(Order order, DocumentType type) {
-        return order.getIssuableDocumentTypes().contains(type);
+    /** Why "Wystaw" cannot issue this document for the order now (null when it can); the menu goes by the same rule. */
+    private String invoicingRefusal(Order order, DocumentType type) {
+        return InvoiceIssueRefusal.of(order, type, storesRepository.findById(getStoreId()),
+                        orderItemsRepository.findByOrderId(order.getOrderId()),
+                        receiptAttemptService.blocksManualReceipt(getStoreId(), order.getOrderId()))
+                .map(InvoiceIssueRefusal::getMessageKey).orElse(null);
     }
 
     @PostMapping("/dashboard/orders/{orderId}/add-items")
@@ -971,13 +975,12 @@ public class OrdersController extends BaseController {
         if (order.hasStatus(OrderStatus.Cancelled)) {
             return refuse(redirectAttributes, orderId, INVOICING_CANCELLED, locale);
         }
-        if (!issuable(order, documentType)) {
-            return refuse(redirectAttributes, orderId, "error.message.no.eligible.invoice.to.create", locale);
+        String refusal = invoicingRefusal(order, documentType);
+        if (refusal != null) {
+            return refuse(redirectAttributes, orderId, refusal, locale);
         }
-        if (receiptAttemptService.blocksManualReceipt(getStoreId(), orderId)) {
-            return refuse(redirectAttributes, orderId, "receipts.invoicing.blocked", locale);
-        }
-        return OrderConfirmPages.renderInvoicing(model, orderId, documentType, orderPageTitle(order, locale));
+        return OrderConfirmPages.renderInvoicing(model, orderId, documentType, orderPageTitle(order, locale),
+                OrderPageModelFactory.issueNoteKey(order, documentType));
     }
 
     @PostMapping("/dashboard/orders/{orderId}/invoicing")
@@ -990,13 +993,9 @@ public class OrdersController extends BaseController {
         if (order.hasStatus(OrderStatus.Cancelled)) {
             return refuse(redirectAttributes, orderId, INVOICING_CANCELLED, locale);
         }
-        if (!issuable(order, documentType)) {
-            return refuse(redirectAttributes, orderId, "error.message.no.eligible.invoice.to.create", locale);
-        }
-        // an e-receipt attempt is issuing, fiscalised or closed by hand: it is the sale's document, and an invoice
-        // from the invoicing system would be a second one for the same sale (the menu leaves the types out too)
-        if (receiptAttemptService.blocksManualReceipt(getStoreId(), orderId)) {
-            return refuse(redirectAttributes, orderId, "receipts.invoicing.blocked", locale);
+        String refusal = invoicingRefusal(order, documentType);
+        if (refusal != null) {
+            return refuse(redirectAttributes, orderId, refusal, locale);
         }
 
         invoiceCreationEventPublisher.publish(order, documentType, send);

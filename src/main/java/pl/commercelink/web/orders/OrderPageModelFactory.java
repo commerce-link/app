@@ -16,6 +16,7 @@ import pl.commercelink.inventory.supplier.SupplierLabelMap;
 import pl.commercelink.inventory.supplier.SupplierLabels;
 import pl.commercelink.inventory.supplier.SupplierRegistry;
 import pl.commercelink.externaloffers.ExternalOfferResolver;
+import pl.commercelink.invoicing.InvoiceIssueRefusal;
 import pl.commercelink.orders.FulfilmentStatus;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderEditPolicy;
@@ -62,10 +63,12 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -125,7 +128,7 @@ public class OrderPageModelFactory {
                 items(order, items, store, viewer, readOnly, links, hasDropshipItems, dropship, receiptLock, editPolicy,
                         locale),
                 shipments(order, store, readOnly, locale),
-                documents(order, store, viewer, readOnly,
+                documents(order, items, store, viewer, readOnly,
                         documentsEnabled && hasWarehouseItems && !hasWarehouseDocument, receipts, receiptLock),
                 // a cancelled order still takes payments: the refund of what the customer paid is recorded after the cancel
                 payments(order, viewer.superAdmin() || order.hasStatus(OrderStatus.Completed), receiptLock, editPolicy),
@@ -553,7 +556,7 @@ public class OrderPageModelFactory {
                 ? "order.shipments.remove.error.courier" : null;
     }
 
-    private OrderPageModel.DocumentsCard documents(Order order, Store store, Viewer viewer,
+    private OrderPageModel.DocumentsCard documents(Order order, List<OrderItem> items, Store store, Viewer viewer,
                                                    boolean readOnly, boolean goodsIssue, ReceiptOrderState receipts,
                                                    ReceiptLock receiptLock) {
         List<DocumentType> manual = manualDocumentTypes(order, receipts.blocksManualReceipt());
@@ -563,9 +566,18 @@ public class OrderPageModelFactory {
         List<OrderPageModel.DocumentRow> rows = order.getDocuments().stream()
                 .filter(d -> !isAutomaticReceipt(d, receipts))
                 .map(d -> documentRow(d, viewer)).toList();
-        // while an attempt owns the receipt the invoicing system must not issue a second sale document; the
-        // controller refuses it too (OrdersController#createInvoice)
-        List<DocumentType> issuable = receipts.blocksManualReceipt() ? List.of() : order.getIssuableDocumentTypes();
+        // the controller and the queue listener ask the same rule, so the menu offers only what they will take; a
+        // type the operator can unblock stays in it, greyed with the reason
+        Map<DocumentType, Optional<InvoiceIssueRefusal>> refusals = new LinkedHashMap<>();
+        order.getIssuableDocumentTypes().forEach(type -> refusals.put(type,
+                InvoiceIssueRefusal.of(order, type, store, items, receipts.blocksManualReceipt())));
+        List<DocumentType> issuable = refusals.entrySet().stream()
+                .filter(e -> e.getValue().map(InvoiceIssueRefusal::isShownInMenu).orElse(true))
+                .map(Map.Entry::getKey).toList();
+        String issueBlockedKey = refusals.values().stream().flatMap(Optional::stream)
+                .filter(InvoiceIssueRefusal::isShownInMenu).map(InvoiceIssueRefusal::getMessageKey).findFirst().orElse(null);
+        // also asked for after the sale is over, so a closed order offers it too; a super admin issues nothing
+        boolean canIssuePersonalInvoice = !viewer.superAdmin() && issuable.contains(DocumentType.InvoicePersonal);
         boolean canIssueReceipt = !readOnly && receipts.canIssueManually();
         // a POS sale without the customer's e-mail would only get one more blocked attempt: "E-paragon" and "Wystaw
         // ponownie" stay in place, greyed with what to do first (ReceiptAttemptService refuses both the same way)
@@ -587,7 +599,9 @@ public class OrderPageModelFactory {
                 OrderLabels.Option.of(manual, OrderLabels::documentType), next,
                 next == null ? null : OrderLabels.documentType(next), OrderLabels.Option.of(issuable, OrderLabels::documentType),
                 !readOnly && goodsIssue, canIssueReceipt, canIssueReceipt ? posNeedsEmailKey : null,
-                !readOnly && (goodsIssue || !issuable.isEmpty() || canIssueReceipt),
+                !readOnly && (goodsIssue || !issuable.isEmpty() || canIssueReceipt) || canIssuePersonalInvoice,
+                issueBlockedKey,
+                issuable.contains(DocumentType.InvoicePersonal) ? issueNoteKey(order, DocumentType.InvoicePersonal) : null,
                 OrderFormats.isoDate(LocalDate.now()), closeForms(order, receipts, viewer));
     }
 
@@ -659,6 +673,15 @@ public class OrderPageModelFactory {
         }
         return receipts.view().rows().stream().filter(ReceiptOrderView.Row::canClose)
                 .map(r -> new ReceiptCloseForm(order.getOrderId(), r.key(), r.attemptNo())).toList();
+    }
+
+    /** What the issue confirmation adds for this type (null for none): which of its two meanings the invoice has. */
+    public static String issueNoteKey(Order order, DocumentType type) {
+        if (type != DocumentType.InvoicePersonal) {
+            return null;
+        }
+        return order.hasReceipt() ? "order.documents.issue.personal.toReceipt"
+                : "order.documents.issue.personal.insteadOfReceipt";
     }
 
     /** The documents an operator may add by hand: B2B invoices, or a receipt / personal invoice for a consumer. */
