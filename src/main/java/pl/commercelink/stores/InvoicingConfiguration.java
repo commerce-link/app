@@ -16,6 +16,8 @@ public class InvoicingConfiguration {
     private boolean positionsConsolidation;
     @DynamoDBAttribute(attributeName = "positionsConsolidationPrefix")
     private String positionsConsolidationPrefix;
+    @DynamoDBAttribute(attributeName = "automaticPersonalInvoices")
+    private boolean automaticPersonalInvoices;
 
     // required by DynamoDB
     public InvoicingConfiguration() {
@@ -52,6 +54,14 @@ public class InvoicingConfiguration {
 
     public void setPositionsConsolidation(boolean positionsConsolidation) {
         this.positionsConsolidation = positionsConsolidation;
+    }
+
+    public boolean isAutomaticPersonalInvoices() {
+        return automaticPersonalInvoices;
+    }
+
+    public void setAutomaticPersonalInvoices(boolean automaticPersonalInvoices) {
+        this.automaticPersonalInvoices = automaticPersonalInvoices;
     }
 
     public String getPositionsConsolidationPrefix() {

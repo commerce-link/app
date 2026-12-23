@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
+import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderLifecycleEventPublisher;
 import pl.commercelink.orders.OrderLifecycleEventType;
@@ -46,6 +47,7 @@ class ReceiptEffectsTest {
     private final EmailClient emailClient = mock(EmailClient.class);
     private final OrderEventsRepository orderEvents = mock(OrderEventsRepository.class);
     private final StoresRepository stores = mock(StoresRepository.class);
+    private final PersonalInvoiceTrigger personalInvoiceTrigger = mock(PersonalInvoiceTrigger.class);
     private final MutableClock clock = MutableClock.at("2026-09-23T13:00:00Z");
     private ReceiptEffects effects;
     private Order order;
@@ -70,7 +72,20 @@ class ReceiptEffectsTest {
         store.setClientNotificationsConfiguration(notifications);
         when(stores.findById(STORE_ID)).thenReturn(store);
         effects = new ReceiptEffects(attempts, orders, locking, attemptService, lifecycleEvents, emailClient,
-                orderEvents, stores, clock);
+                orderEvents, stores, personalInvoiceTrigger, clock);
+    }
+
+    @Test
+    void theAttachedReceiptIsReportedForThePersonalInvoiceOnce() {
+        // given
+        fiscalised("https://receipts.example.com/1");
+
+        // when
+        effects.apply(STORE_ID, KEY);
+        effects.apply(STORE_ID, KEY);
+
+        // then
+        verify(personalInvoiceTrigger, times(1)).onReceiptAttached(order);
     }
 
     private void fiscalised(String url) {
@@ -241,7 +256,7 @@ class ReceiptEffectsTest {
             return entity;
         }).when(retryingLocking).modifyAndSave(any(), any(), any());
         ReceiptEffects retryingEffects = new ReceiptEffects(attempts, orders, retryingLocking, attemptService,
-                lifecycleEvents, emailClient, orderEvents, stores, clock);
+                lifecycleEvents, emailClient, orderEvents, stores, personalInvoiceTrigger, clock);
 
         retryingEffects.apply(STORE_ID, KEY);
 
