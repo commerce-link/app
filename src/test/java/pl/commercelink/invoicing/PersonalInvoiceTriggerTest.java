@@ -12,11 +12,15 @@ import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.orders.BillingDetails;
 import pl.commercelink.orders.Order;
+import pl.commercelink.orders.OrderItem;
+import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrderStatus;
 import pl.commercelink.stores.IntegrationType;
 import pl.commercelink.stores.InvoicingConfiguration;
 import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,6 +38,8 @@ class PersonalInvoiceTriggerTest {
 
     @Mock
     private StoresRepository storesRepository;
+    @Mock
+    private OrderItemsRepository orderItemsRepository;
     @Mock
     private InvoiceCreationEventPublisher publisher;
 
@@ -111,6 +117,34 @@ class PersonalInvoiceTriggerTest {
         // given
         Order order = consumerOrderWithReceipt();
         order.getBillingDetails().setCity(null);
+
+        // when
+        trigger.onReceiptAttached(order);
+
+        // then
+        verify(publisher, never()).publish(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void aReturnedItemLeavesTheOrderWithoutTheInvoiceAsWystawDoes() {
+        // given
+        Order order = consumerOrderWithReceipt();
+        OrderItem returned = new OrderItem();
+        returned.markAsReturned();
+        when(orderItemsRepository.findByOrderId("order-1")).thenReturn(List.of(returned));
+
+        // when
+        trigger.onReceiptAttached(order);
+
+        // then
+        verify(publisher, never()).publish(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void anOrderWithoutAReceiptIsLeftAlone() {
+        // given
+        Order order = consumerOrderWithReceipt();
+        order.getDocuments().clear();
 
         // when
         trigger.onReceiptAttached(order);
