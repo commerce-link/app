@@ -223,6 +223,8 @@ class OrdersControllerTest {
     @Mock
     private pl.commercelink.invoicing.InvoiceCreationEventPublisher invoiceCreationEventPublisher;
     @Mock
+    private pl.commercelink.invoicing.PersonalInvoiceTrigger personalInvoiceTrigger;
+    @Mock
     private ReceiptAttemptService receiptAttemptService;
     @Mock
     private pl.commercelink.externaloffers.ExternalOfferLinking externalOfferLinking;
@@ -4494,6 +4496,22 @@ class OrdersControllerTest {
         }
 
         @Test
+        void aReceiptAddedByHandIsReportedForThePersonalInvoice() {
+            // given
+            Order order = order(OrderStatus.Delivered);
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            Document receipt = new Document();
+            receipt.setType(DocumentType.Receipt);
+            receipt.setNumber("PAR/1");
+
+            // when
+            ordersController.addReceipt(ORDER_ID, receipt, new RedirectAttributesModelMap(), polish);
+
+            // then
+            verify(personalInvoiceTrigger).onReceiptAttached(order);
+        }
+
+        @Test
         void addReceiptRefusesALinkThatIsNotAWebAddress() {
             // given
             Order order = order(OrderStatus.Delivered);
@@ -6098,6 +6116,26 @@ class OrdersControllerTest {
             // then
             verify(invoiceCreationEventPublisher).publish(order, DocumentType.InvoicePersonal, false);
             assertThat(flash(issue)).doesNotContainKey("errorMessage");
+        }
+
+        @Test
+        void aRequestTheQueueRefusesIsAnsweredWithAMessageNotAnError() {
+            // given: the queue answers a repeated request with an error
+            Order order = order(OrderStatus.Completed);
+            order.setBillingDetails(new BillingDetails());
+            order.addDocument(new Document(null, "PAR/1", null, DocumentType.Receipt));
+            readyForInvoicing(order);
+            when(ordersRepository.findById(STORE_ID, ORDER_ID)).thenReturn(order);
+            doThrow(new IllegalStateException("MD5 returned by SQS does not match"))
+                    .when(invoiceCreationEventPublisher).publish(order, DocumentType.InvoicePersonal, false);
+            RedirectAttributesModelMap issue = new RedirectAttributesModelMap();
+
+            // when
+            String view = ordersController.createInvoice(ORDER_ID, DocumentType.InvoicePersonal, false, polish, issue);
+
+            // then
+            assertThat(view).isEqualTo("redirect:/dashboard/orders/" + ORDER_ID);
+            assertThat(flash(issue)).containsEntry("errorMessage", "order.invoicing.notOrdered");
         }
 
         @Test
