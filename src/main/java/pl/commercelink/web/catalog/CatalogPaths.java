@@ -32,6 +32,22 @@ public final class CatalogPaths {
         return catalog(catalogId) + "/delete";
     }
 
+    public static String prices(String catalogId) {
+        return catalog(catalogId) + "/prices";
+    }
+
+    public static String pricesFile(String catalogId) {
+        return prices(catalogId) + "/file";
+    }
+
+    public static String pricesConfirm(String catalogId) {
+        return prices(catalogId) + "/confirm";
+    }
+
+    public static String pricesImport(String catalogId, String importId) {
+        return prices(catalogId) + "/imports/" + importId;
+    }
+
     public static String newCategory(String catalogId) {
         return catalog(catalogId) + "/category/new";
     }

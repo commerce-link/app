@@ -100,6 +100,7 @@ public class CatalogsController {
         model.addAttribute("productsTotal", rows.stream().mapToInt(row -> row.productsCount() == null ? 0 : row.productsCount()).sum());
         model.addAttribute("scheduleText", scheduleText(catalog.getPricelistSchedule(), locale));
         model.addAttribute("settingsHref", CatalogPaths.catalogSettings(catalogId));
+        model.addAttribute("pricesHref", CatalogPaths.prices(catalogId));
         model.addAttribute("addCategoryHref", CatalogPaths.newCategory(catalogId));
         return "catalog/catalog";
     }

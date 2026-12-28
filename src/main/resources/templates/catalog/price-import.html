@@ -1,0 +1,82 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<body>
+<div layout:fragment="content">
+    <section class="cl-page">
+        <div class="cl-page-body">
+            <div th:replace="~{fragments/settings-header :: subpageWithActions(${backHref}, ${catalog.name}, #{catalog.prices.title},
+                    #{catalog.prices.lead}, ~{::priceActions})}">
+                <th:block th:fragment="priceActions">
+                    <a class="cl-button" th:href="@{${fileHref}}" download>
+                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-download"></i></span>
+                        <span th:text="#{catalog.prices.download}"></span>
+                    </a>
+                </th:block>
+            </div>
+
+            <div th:replace="~{fragments/settings-form :: warnAlert}"></div>
+            <div th:if="${catalogError}" class="cl-alert is-bad" role="status">
+                <i class="fas fa-exclamation-circle cl-alert-icon" aria-hidden="true"></i>
+                <p class="cl-alert-text" th:text="${catalogError}"></p>
+            </div>
+
+            <div class="cl-stack">
+                <section class="cl-card" aria-labelledby="price-upload-title">
+                    <div class="cl-card-head">
+                        <h2 class="cl-card-title" id="price-upload-title" th:text="#{catalog.prices.upload.title}"></h2>
+                    </div>
+                    <p class="cl-card-desc" th:text="#{catalog.prices.upload.desc}"></p>
+                    <form class="cl-form" method="post" th:action="@{${pricesHref}}" enctype="multipart/form-data"
+                          data-cl-form-check data-cl-submit-once>
+                        <div th:replace="~{fragments/settings-form :: formCheckSummary('form.errors.title.neutral')}"></div>
+                        <div class="cl-card-inset">
+                            <div class="cl-field">
+                                <label class="cl-label" for="price-file"><span th:text="#{catalog.prices.file}"></span></label>
+                                <div class="cl-file-row">
+                                    <input class="cl-file" id="price-file" name="file" type="file" accept=".csv,text/csv" required
+                                           aria-describedby="price-file-help"
+                                           th:attr="data-cl-required-message=#{catalog.prices.file.required},
+                                                    data-cl-max-bytes=${maxBytes},
+                                                    data-cl-size-message=#{catalog.prices.error.tooLarge}">
+                                </div>
+                                <p class="cl-help" id="price-file-help" th:text="#{catalog.prices.file.help}"></p>
+                            </div>
+                        </div>
+                        <div class="cl-card-footer">
+                            <button class="cl-button is-primary" type="submit" th:text="#{catalog.prices.submit}"
+                                    th:attr="data-cl-busy-label=#{catalog.prices.submit.busy}"></button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="cl-card" aria-labelledby="price-imports-title">
+                    <div class="cl-card-head">
+                        <h2 class="cl-card-title" id="price-imports-title" th:text="#{catalog.prices.imports.title}"></h2>
+                    </div>
+                    <p class="cl-card-desc" th:text="#{catalog.prices.imports.desc}"></p>
+                    <p th:if="${imports.isEmpty()}" class="cl-list-empty" th:text="#{catalog.prices.imports.empty}"></p>
+                    <ul th:unless="${imports.isEmpty()}" class="cl-list" aria-labelledby="price-imports-title">
+                        <li class="cl-list-item" th:each="entry : ${imports}">
+                            <div>
+                                <div class="cl-list-title">
+                                    <a th:href="@{${pricesHref + '/imports/' + entry.importId()}}" th:text="${entry.timestamp()}"></a>
+                                </div>
+                                <p class="cl-list-desc">
+                                    <span th:text="${entry.fileName()}"></span>
+                                    <span> · </span>
+                                    <span th:text="#{catalog.prices.imports.counts(${entry.changedCount()}, ${entry.rejectedCount()})}"></span>
+                                </p>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </section>
+    <script th:src="@{/js/form-check.js}" defer></script>
+    <script th:src="@{/js/submit-once.js}" defer></script>
+</div>
+</body>
+</html>
