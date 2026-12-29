@@ -67,12 +67,13 @@ public class CatalogPriceImportController {
     }
 
     @GetMapping("/dashboard/catalogs/{catalogId}/prices/file")
-    public ResponseEntity<byte[]> currentPrices(@PathVariable String catalogId) {
+    public ResponseEntity<byte[]> currentPrices(@PathVariable String catalogId,
+                                                @RequestParam(defaultValue = "false") boolean all) {
         ProductCatalog catalog = requireCatalog(catalogId);
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"prices-" + catalog.getCatalogId() + ".csv\"")
-                .body(priceImports.currentPrices(catalog));
+                .body(priceImports.currentPrices(catalog, all));
     }
 
     @PostMapping("/dashboard/catalogs/{catalogId}/prices")

@@ -106,12 +106,15 @@ class CatalogPriceImportControllerTest {
     @Test
     void downloadsTheCurrentPricesAsAFile() throws Exception {
         // given
-        when(priceImports.currentPrices(catalog)).thenReturn(CSV.getBytes(StandardCharsets.UTF_8));
+        when(priceImports.currentPrices(catalog, false)).thenReturn(CSV.getBytes(StandardCharsets.UTF_8));
+        when(priceImports.currentPrices(catalog, true)).thenReturn("all".getBytes(StandardCharsets.UTF_8));
 
         // when / then
         mvc.perform(get(PRICES + "/file")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"prices-" + catalog.getCatalogId() + ".csv\""))
                 .andExpect(content().bytes(CSV.getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(get(PRICES + "/file").param("all", "true")).andExpect(status().isOk())
+                .andExpect(content().string("all"));
     }
 
     @Test
@@ -239,7 +242,7 @@ class CatalogPriceImportControllerTest {
         String html = EnglishFragmentTemplateEngine.create().process("catalog/price-import", context);
 
         // then
-        assertThat(html).contains(PRICES + "/file").contains(PRICES + "/imports/8213415334_2026-08-13_01-31-05")
+        assertThat(html).contains(PRICES + "/file\"").contains(PRICES + "/file?all=true\"").contains(PRICES + "/imports/8213415334_2026-08-13_01-31-05")
                 .contains("ceny.csv").contains("Changed: 5 · Rejected: 2").doesNotContain("??");
     }
 

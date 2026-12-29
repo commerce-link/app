@@ -111,6 +111,6 @@ public class PriceImportHistory {
     }
 
     private static String prefix(String storeId, String catalogId) {
-        return storeId + "/price-imports/" + catalogId + "/";
+        return storeId + "/product-imports/" + catalogId + "/";
     }
 }

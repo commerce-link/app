@@ -138,7 +138,7 @@ class PriceImportServiceTest {
 
         // when
         List<PriceImportLine> lines = service.preview(store, catalog,
-                PriceFile.parse(PriceFile.decode(service.currentPrices(catalog))));
+                PriceFile.parse(PriceFile.decode(service.currentPrices(catalog, true))));
 
         // then
         assertThat(lines).extracting(PriceImportLine::status)
@@ -152,7 +152,7 @@ class PriceImportServiceTest {
 
         // when
         List<PriceImportLine> lines = service.preview(store, catalog,
-                PriceFile.parse(PriceFile.decode(service.currentPrices(catalog))));
+                PriceFile.parse(PriceFile.decode(service.currentPrices(catalog, true))));
 
         // then
         assertThat(lines).extracting(PriceImportLine::status)
@@ -337,6 +337,21 @@ class PriceImportServiceTest {
     }
 
     @Test
+    void theDownloadHoldsOnlyProductsWithSomethingSetUnlessAllAreAskedFor() {
+        // given
+        products(product("min", 100, 0, null), product("max", 0, 150, null), product("suppliers", 0, 0, "Acme"),
+                product("nothing", 0, 0, null));
+
+        // when
+        List<PriceFileRow> set = PriceFile.parse(PriceFile.decode(service.currentPrices(catalog, false)));
+        List<PriceFileRow> all = PriceFile.parse(PriceFile.decode(service.currentPrices(catalog, true)));
+
+        // then
+        assertThat(set).extracting(PriceFileRow::pimId).containsExactly("min", "max", "suppliers");
+        assertThat(all).extracting(PriceFileRow::pimId).containsExactly("min", "max", "suppliers", "nothing");
+    }
+
+    @Test
     void theDownloadHoldsDisabledProductsButNoneWithoutAPimEntryOrOfAnAutomaticCategory() {
         // given
         Product disabled = product("pim-2", 0, 0, null);
@@ -344,7 +359,7 @@ class PriceImportServiceTest {
         products(product, disabled, product(null, 5, 0, null));
 
         // when
-        List<PriceFileRow> rows = PriceFile.parse(PriceFile.decode(service.currentPrices(catalog)));
+        List<PriceFileRow> rows = PriceFile.parse(PriceFile.decode(service.currentPrices(catalog, true)));
 
         // then
         assertThat(rows).extracting(PriceFileRow::pimId).containsExactly("pim-1", "pim-2");

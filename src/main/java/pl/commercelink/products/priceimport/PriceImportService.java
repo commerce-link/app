@@ -32,12 +32,14 @@ public class PriceImportService {
     public record Outcome(PriceImportRun run, String importId) {
     }
 
-    public byte[] currentPrices(ProductCatalog catalog) {
+    /** @param all also the products with nothing set */
+    public byte[] currentPrices(ProductCatalog catalog, boolean all) {
         List<Product> products = catalog.getCategories().stream()
                 .filter(category -> !category.hasType(CategoryDefinitionType.Dynamic))
                 .map(CategoryDefinition::getCategoryId)
                 .flatMap(categoryId -> productRepository.findAll(categoryId).stream())
                 .filter(product -> StringUtils.isNotBlank(product.getPimId()))
+                .filter(product -> all || PriceValues.of(product).isAnySet())
                 .toList();
         return PriceFile.write(products);
     }

@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 class PriceImportHistoryTest {
 
     private static final String BUCKET = "stores";
-    private static final String PREFIX = "store-1/price-imports/catalog-1/";
+    private static final String PREFIX = "store-1/product-imports/catalog-1/";
     private static final Instant NOW = Instant.parse("2026-08-13T01:31:05Z");
     private static final String IMPORT_ID = "8213415334_2026-08-13_01-31-05";
     private static final PriceImportRun RUN = new PriceImportRun("ceny.csv", List.of(
@@ -78,7 +78,7 @@ class PriceImportHistoryTest {
     @Test
     void anIdOfAnotherShapeIsNeverLookedUp() {
         // when / then
-        assertThat(history.find("store-1", "catalog-1", "../../store-2/price-imports/x")).isEmpty();
+        assertThat(history.find("store-1", "catalog-1", "../../store-2/product-imports/x")).isEmpty();
         verify(fileStorage, never()).canRead(any(), any());
     }
 

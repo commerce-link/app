@@ -9,10 +9,27 @@
             <div th:replace="~{fragments/settings-header :: subpageWithActions(${backHref}, ${catalog.name}, #{catalog.prices.title},
                     #{catalog.prices.lead}, ~{::priceActions})}">
                 <th:block th:fragment="priceActions">
-                    <a class="cl-button" th:href="@{${fileHref}}" download>
-                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-download"></i></span>
-                        <span th:text="#{catalog.prices.download}"></span>
-                    </a>
+                    <details class="cl-menu">
+                        <summary class="cl-button">
+                            <span class="icon is-small" aria-hidden="true"><i class="fas fa-download"></i></span>
+                            <span th:text="#{catalog.prices.download}"></span>
+                            <span class="icon is-small" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+                        </summary>
+                        <ul class="cl-menu-list is-files" th:attr="aria-label=#{catalog.prices.download}">
+                            <li>
+                                <a class="cl-menu-item" th:href="@{${fileHref}}" download>
+                                    <span class="cl-menu-item-row"><i class="fas fa-file-alt" aria-hidden="true"></i><span th:text="#{catalog.prices.download.set}"></span></span>
+                                    <span class="cl-menu-desc" th:text="#{catalog.prices.download.set.desc}"></span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="cl-menu-item" th:href="@{${fileHref}(all=true)}" download>
+                                    <span class="cl-menu-item-row"><i class="fas fa-file-alt" aria-hidden="true"></i><span th:text="#{catalog.prices.download.all}"></span></span>
+                                    <span class="cl-menu-desc" th:text="#{catalog.prices.download.all.desc}"></span>
+                                </a>
+                            </li>
+                        </ul>
+                    </details>
                 </th:block>
             </div>
 
@@ -75,6 +92,7 @@
             </div>
         </div>
     </section>
+    <script th:src="@{/js/menu.js}" defer></script>
     <script th:src="@{/js/form-check.js}" defer></script>
     <script th:src="@{/js/submit-once.js}" defer></script>
 </div>

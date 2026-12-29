@@ -11,6 +11,10 @@ public record PriceValues(int minGrossPrice, int maxGrossPrice, String maxGrossS
                 StringUtils.defaultString(product.getMaxRetailPriceSuppliers()));
     }
 
+    boolean isAnySet() {
+        return minGrossPrice > 0 || maxGrossPrice > 0 || StringUtils.isNotBlank(maxGrossSuppliers);
+    }
+
     void applyTo(Product product) {
         product.setSuggestedRetailPrice(minGrossPrice);
         product.setMaxRetailPrice(maxGrossPrice);
