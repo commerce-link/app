@@ -34,6 +34,18 @@ class PriceFileTest {
     }
 
     @Test
+    void theProductNameIsOptionalAndNeverRead() {
+        // given
+        String header = "categoryId;pimId;productName;minGrossPrice;maxGrossPrice;maxGrossSuppliers\n";
+        PriceFileRow row = new PriceFileRow(2, "gpu", "pim-1", "100", "150", "Acme");
+
+        // when / then
+        assertThat(PriceFile.parse(header + "gpu;pim-1;Inna nazwa;100;150;Acme\n")).containsExactly(row);
+        assertThat(PriceFile.parse(header + "gpu;pim-1;;100;150;Acme\n")).containsExactly(row);
+        assertThat(PriceFile.parse(HEADER + "gpu;pim-1;100;150;Acme\n")).containsExactly(row);
+    }
+
+    @Test
     void missingTrailingCellsAreEmptyAndBlankRowsAreSkipped() {
         // when
         List<PriceFileRow> rows = PriceFile.parse(HEADER + "gpu;pim-1;100\n\n;;;;\n");
@@ -82,13 +94,15 @@ class PriceFileTest {
     void writesCurrentPricesTheWayTheyAreReadBack() {
         // given
         Product priced = product("pim-1", 100, 150, "Acme, Elko");
+        priced.setName("Kabel 1,5\"; żółty");
         Product unpriced = product("pim-2", 0, 0, null);
 
         // when
         byte[] file = PriceFile.write(List.of(priced, unpriced));
 
         // then
-        assertThat(new String(file, StandardCharsets.UTF_8)).startsWith("\ufeff");
+        assertThat(new String(file, StandardCharsets.UTF_8)).startsWith("\ufeff")
+                .contains("productName").contains("Kabel 1,5").contains("żółty");
         assertThat(PriceFile.parse(PriceFile.decode(file))).containsExactly(
                 new PriceFileRow(2, "gpu", "pim-1", "100", "150", "Acme, Elko"),
                 new PriceFileRow(3, "gpu", "pim-2", "0", "0", ""));

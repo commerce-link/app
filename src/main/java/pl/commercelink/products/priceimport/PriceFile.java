@@ -28,10 +28,14 @@ public final class PriceFile {
 
     private static final String CATEGORY_ID = "categoryId";
     private static final String PIM_ID = "pimId";
+    /** Only for the person working on the file: it is written, and neither required nor read back. */
+    private static final String PRODUCT_NAME = "productName";
     private static final String MIN_GROSS_PRICE = "minGrossPrice";
     private static final String MAX_GROSS_PRICE = "maxGrossPrice";
     private static final String MAX_GROSS_SUPPLIERS = "maxGrossSuppliers";
     private static final String[] HEADERS =
+            {CATEGORY_ID, PIM_ID, PRODUCT_NAME, MIN_GROSS_PRICE, MAX_GROSS_PRICE, MAX_GROSS_SUPPLIERS};
+    private static final String[] REQUIRED_HEADERS =
             {CATEGORY_ID, PIM_ID, MIN_GROSS_PRICE, MAX_GROSS_PRICE, MAX_GROSS_SUPPLIERS};
 
     private static final String BOM = "\ufeff";
@@ -74,7 +78,7 @@ public final class PriceFile {
             if (header == null || isBlank(header)) {
                 throw new PriceFileException("catalog.prices.error.empty");
             }
-            int[] columns = Arrays.stream(HEADERS).mapToInt(name -> indexOf(header, name)).toArray();
+            int[] columns = Arrays.stream(REQUIRED_HEADERS).mapToInt(name -> indexOf(header, name)).toArray();
             String[] cells;
             while ((cells = reader.readNext()) != null) {
                 if (!isBlank(cells)) {
@@ -93,7 +97,8 @@ public final class PriceFile {
 
     private static CSVReady row(Product product) {
         PriceValues values = PriceValues.of(product);
-        return () -> new String[]{product.getCategoryId(), product.getPimId(), String.valueOf(values.minGrossPrice()),
+        return () -> new String[]{product.getCategoryId(), product.getPimId(),
+                StringUtils.defaultString(product.getName()), String.valueOf(values.minGrossPrice()),
                 String.valueOf(values.maxGrossPrice()), values.maxGrossSuppliers()};
     }
 
