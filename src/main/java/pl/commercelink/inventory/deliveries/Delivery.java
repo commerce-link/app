@@ -71,6 +71,9 @@ public class Delivery {
     private String orderErrorMessage;
     @DynamoDBAttribute(attributeName = "purchaseRef")
     private String purchaseRef;
+    // the pro-forma in the invoicing system this delivery was created from; one invoice gives one delivery
+    @DynamoDBAttribute(attributeName = "sourceInvoiceId")
+    private String sourceInvoiceId;
     @DynamoDBAttribute(attributeName = "deliveryAddress")
     private String deliveryAddress;
     @DynamoDBAttribute(attributeName = "deliveryAddressId")
@@ -206,6 +209,13 @@ public class Delivery {
     @DynamoDBIgnore
     public boolean hasExternalDocument(DocumentType documentType) {
         return documents.stream().anyMatch(doc -> doc.getType() == documentType && doc.isExternal());
+    }
+
+    /** True for the pro-forma the delivery was created from: the invoice lookups must not take it for the VAT invoice. */
+    @DynamoDBIgnore
+    public boolean holdsProforma(String documentId) {
+        return documents.stream()
+                .anyMatch(doc -> doc.getType() == DocumentType.Proforma && StringUtils.equals(doc.getId(), documentId));
     }
 
     @DynamoDBIgnore
@@ -503,6 +513,14 @@ public class Delivery {
         this.purchaseRef = purchaseRef;
     }
 
+    public String getSourceInvoiceId() {
+        return sourceInvoiceId;
+    }
+
+    public void setSourceInvoiceId(String sourceInvoiceId) {
+        this.sourceInvoiceId = sourceInvoiceId;
+    }
+
     public String getDeliveryAddress() {
         return deliveryAddress;
     }
@@ -761,8 +779,19 @@ public class Delivery {
         }
     }
 
+    /**
+     * A pro-forma only announces the order: quantities and prices stay open until the goods receipt or the invoice.
+     */
+    @DynamoDBIgnore
+    public boolean hasDocumentsFixingItems() {
+        return documents.stream().anyMatch(document -> document.getType() != DocumentType.Proforma);
+    }
+
     public void removeDocument(Document document) {
         this.documents.remove(document);
+        if (document.getType() == DocumentType.Proforma && document.hasId(sourceInvoiceId)) {
+            this.sourceInvoiceId = null;
+        }
 
         this.invoiced = hasDocumentOfType(DocumentType.InvoiceVat);
         if (document.getType() == DocumentType.InvoiceVat) {

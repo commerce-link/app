@@ -20,7 +20,7 @@ public class DeliveryUnitCostUpdateService {
 
     public OperationResult<Void> run(String storeId, String deliveryId, String ean, double unitCost) {
         Delivery delivery = deliveriesQueryService.fetchDeliveryWithAllocations(storeId, deliveryId);
-        if (delivery.hasBeenReceived() || !delivery.getDocuments().isEmpty()) {
+        if (delivery.hasBeenReceived() || delivery.hasDocumentsFixingItems()) {
             return OperationResult.failure("error.message.delivery.price.not.editable");
         }
 

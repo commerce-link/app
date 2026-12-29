@@ -8,6 +8,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import pl.commercelink.inventory.deliveries.InvoiceDeliveryService;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.web.orders.OrderShipmentForm;
 
@@ -23,11 +24,18 @@ public class PendingDeliveriesController {
     private static final String FRAGMENT = "deliveries/pending :: results";
 
     private final PendingDeliveriesService service;
+    private final InvoiceDeliveryService invoiceDeliveries;
 
     @GetMapping("/dashboard/deliveries/preview")
     @PreAuthorize("hasRole('ADMIN')")
     public String pending(@RequestParam MultiValueMap<String, String> params, Locale locale, Model model) {
-        addPage(model, CustomSecurityContext.getStoreId(), false, params, locale);
+        String storeId = CustomSecurityContext.getStoreId();
+        addPage(model, storeId, false, params, locale);
+        // "Utwórz dostawę z faktury" is the store admin's: the super admin has no store of their own to read invoices for
+        if (!CustomSecurityContext.hasRole("SUPER_ADMIN")) {
+            model.addAttribute("fromInvoiceOffered", true);
+            model.addAttribute("fromInvoiceAvailable", invoiceDeliveries.isAvailable(storeId));
+        }
         return VIEW;
     }
 

@@ -14,8 +14,19 @@ import pl.commercelink.stores.StoresRepository;
 
 import java.util.List;
 
+import pl.commercelink.invoicing.api.InvoiceDirection;
+
+import pl.commercelink.invoicing.api.InvoicingProvider;
+
+import pl.commercelink.stores.IntegrationType;
+
+import pl.commercelink.stores.Store;
+
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -62,6 +73,50 @@ class InvoiceLinkingServiceTest {
 
         // then
         assertThat(delivery.getDocuments()).hasSize(1);
+        verify(deliveriesRepository, never()).save(any());
+    }
+
+    @Test
+    void linkingByOrderNumberLeavesOutTheProformaTheDeliveryWasCreatedFrom() {
+        // given
+        Delivery delivery = new Delivery(STORE, "ZK/1", "Acme");
+        delivery.addDocument(new Document("pro-1", "PRO/1", null, DocumentType.Proforma));
+        Store store = mock(Store.class);
+        InvoicingProvider provider = mock(InvoicingProvider.class);
+        when(deliveriesRepository.findById(STORE, delivery.getDeliveryId())).thenReturn(delivery);
+        when(storesRepository.findById(STORE)).thenReturn(store);
+        when(store.hasIntegration(IntegrationType.INVOICING_PROVIDER)).thenReturn(true);
+        when(invoicingProviderFactory.get(store)).thenReturn(provider);
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase))
+                .thenReturn(List.of(invoice("pro-1"), invoice("inv-1")));
+
+        // when
+        List<Invoice> linked = service.linkInvoices(STORE, delivery.getDeliveryId());
+
+        // then
+        assertThat(linked).extracting(Invoice::id).containsExactly("inv-1");
+        assertThat(delivery.getDocuments()).extracting(Document::getType)
+                .containsExactly(DocumentType.Proforma, DocumentType.InvoiceVat);
+    }
+
+    @Test
+    void proformaOfTheDeliveryIsNotLinkedByItsIdAsAnInvoice() {
+        // given
+        Delivery delivery = new Delivery(STORE, "ZK/1", "Acme");
+        delivery.addDocument(new Document("pro-1", "PRO/1", null, DocumentType.Proforma));
+        Store store = mock(Store.class);
+        InvoicingProvider provider = mock(InvoicingProvider.class);
+        when(deliveriesRepository.findById(STORE, delivery.getDeliveryId())).thenReturn(delivery);
+        when(storesRepository.findById(STORE)).thenReturn(store);
+        when(invoicingProviderFactory.get(store)).thenReturn(provider);
+        when(provider.fetchInvoiceById("pro-1", InvoiceDirection.Purchase)).thenReturn(invoice("pro-1"));
+
+        // when
+        Optional<Invoice> linked = service.linkInvoiceById(STORE, delivery.getDeliveryId(), "pro-1");
+
+        // then
+        assertThat(linked).isEmpty();
+        assertThat(delivery.isInvoiced()).isFalse();
         verify(deliveriesRepository, never()).save(any());
     }
 

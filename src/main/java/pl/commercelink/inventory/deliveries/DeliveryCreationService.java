@@ -48,11 +48,18 @@ public class DeliveryCreationService {
      * without them is refused before anything is released or saved.
      */
     public String run(String storeId, DeliveryCreationForm form) {
+        return run(storeId, form, unchanged -> {
+        });
+    }
+
+    /** {@code beforeSave} completes the delivery (a document it was created from) before its one save. */
+    public String run(String storeId, DeliveryCreationForm form, Consumer<Delivery> beforeSave) {
         if (!form.hasDeliveryDetails()) {
             throw new IllegalArgumentException("A delivery recorded outside the system needs the supplier order number and date");
         }
         prepareForm(storeId, form);
         var delivery = createDelivery(storeId, form);
+        beforeSave.accept(delivery);
         finalizeDelivery(storeId, delivery, form);
         return delivery.getDeliveryId();
     }

@@ -32,7 +32,10 @@ public class InvoiceLinkingService {
     public List<Invoice> linkInvoices(String storeId, String deliveryId) {
         var delivery = deliveriesRepository.findById(storeId, deliveryId);
 
-        List<Invoice> found = fetchConnectedDocuments(delivery);
+        // the pro-forma the delivery was created from carries the same order number and is not its purchase invoice
+        List<Invoice> found = fetchConnectedDocuments(delivery).stream()
+                .filter(inv -> !delivery.holdsProforma(inv.id()))
+                .toList();
         for (Invoice inv : found) {
             Document doc = delivery.findDocumentById(inv.id());
             if (doc != null) {
@@ -59,6 +62,9 @@ public class InvoiceLinkingService {
         }
 
         var delivery = deliveriesRepository.findById(storeId, deliveryId);
+        if (delivery.holdsProforma(inv.id())) {
+            return Optional.empty();
+        }
 
         Document doc = new Document(inv.id(), inv.number(), inv.viewUrl(), DocumentType.InvoiceVat);
         delivery.addDocument(doc);

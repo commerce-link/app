@@ -27,7 +27,7 @@ public class DeliveryOrderedQtyUpdateService {
             // the ordered quantity edit adds the surplus to warehouse stock; dropship goods never get there
             return OperationResult.failure("deliveries.editOrderedQty.error.dropship");
         }
-        if (delivery.hasBeenReceived() || !delivery.getDocuments().isEmpty()) {
+        if (delivery.hasBeenReceived() || delivery.hasDocumentsFixingItems()) {
             return OperationResult.failure("error.message.delivery.qty.not.editable");
         }
 

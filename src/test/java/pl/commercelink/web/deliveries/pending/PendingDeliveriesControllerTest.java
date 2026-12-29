@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
+import pl.commercelink.inventory.deliveries.InvoiceDeliveryService;
 import pl.commercelink.starter.security.CustomSecurityContext;
 
 import java.lang.reflect.Method;
@@ -28,6 +29,8 @@ class PendingDeliveriesControllerTest {
 
     @Mock
     private PendingDeliveriesService service;
+    @Mock
+    private InvoiceDeliveryService invoiceDeliveries;
     @InjectMocks
     private PendingDeliveriesController controller;
 
@@ -48,6 +51,39 @@ class PendingDeliveriesControllerTest {
             assertThat(fragment).isEqualTo("deliveries/pending :: results");
             verify(service, times(2)).page(eq("store-1"), eq(false),
                     eq(new PendingDeliveriesQuery(PendingDeliveriesQuery.Kind.DROPSHIP, List.of(), null)), any(), any());
+        }
+    }
+
+    @Test
+    void storeAdminIsOfferedADeliveryFromAnInvoiceWhenTheInvoicingSystemAnswers() {
+        try (MockedStatic<CustomSecurityContext> security = mockStatic(CustomSecurityContext.class)) {
+            // given
+            security.when(CustomSecurityContext::getStoreId).thenReturn("store-1");
+            when(invoiceDeliveries.isAvailable("store-1")).thenReturn(true);
+            ExtendedModelMap model = new ExtendedModelMap();
+
+            // when
+            controller.pending(new LinkedMultiValueMap<>(), new Locale("pl"), model);
+
+            // then
+            assertThat(model).containsEntry("fromInvoiceOffered", true).containsEntry("fromInvoiceAvailable", true);
+        }
+    }
+
+    @Test
+    void superAdminOnTheStorePageIsNotOfferedADeliveryFromAnInvoice() {
+        try (MockedStatic<CustomSecurityContext> security = mockStatic(CustomSecurityContext.class)) {
+            // given
+            security.when(CustomSecurityContext::getStoreId).thenReturn("store-1");
+            security.when(() -> CustomSecurityContext.hasRole("SUPER_ADMIN")).thenReturn(true);
+            ExtendedModelMap model = new ExtendedModelMap();
+
+            // when
+            controller.pending(new LinkedMultiValueMap<>(), new Locale("pl"), model);
+
+            // then
+            assertThat(model).doesNotContainKey("fromInvoiceOffered");
+            verifyNoInteractions(invoiceDeliveries);
         }
     }
 

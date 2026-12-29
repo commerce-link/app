@@ -70,9 +70,11 @@ final class DeliveryCardsFactory {
                 : document.getType() != null && document.getType().isWarehouseDocument() && document.getId() != null
                 ? links.warehouseDocument(document.getId()) : null;
         boolean act = invoice && manageInvoices && document.getId() != null;
+        // a pro-forma is never synced (its lines are not the delivery's), but it can be unlinked like an invoice
+        boolean unlink = act || document.getType() == DocumentType.Proforma && manageInvoices && document.getId() != null;
         return new DocumentRow(OrderLabels.documentType(document.getType()), document.getNumber(), href,
                 document.isExternal(), OrderFormats.date(document.getIssuedAt()), invoice,
-                act ? links.syncPreview(document.getId()) : null, act ? links.unlinkInvoice(document.getId()) : null);
+                act ? links.syncPreview(document.getId()) : null, unlink ? links.unlinkInvoice(document.getId()) : null);
     }
 
     static PaymentsCard payments(Delivery delivery, DeliveryViewer viewer, DeliveryLinks links) {
