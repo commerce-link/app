@@ -61,6 +61,7 @@
                                     <div class="cl-span-3" th:insert="~{fragments/settings-form :: textField('positionsConsolidationPrefix', 'store.invoicing.consolidationPrefix.label', *{positionsConsolidationPrefix}, 'text', 'off', true, ${invoicesErrors['positionsConsolidationPrefix']}, #{store.invoicing.consolidationPrefix.help})}"></div>
                                 </div>
                             </div>
+                            <div th:replace="~{fragments/settings-form :: check('automaticPersonalInvoices', 'store.invoicing.personalInvoices.label', *{automaticPersonalInvoices}, 'store.invoicing.personalInvoices.description', null, null)}"></div>
                         </fieldset>
                         <div class="cl-card-footer">
                             <button class="cl-button is-primary" type="submit" th:text="#{form.save.changes}"></button>

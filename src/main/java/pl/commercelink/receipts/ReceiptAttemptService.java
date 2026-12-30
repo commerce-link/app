@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
+import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrderLifecycle;
@@ -49,6 +50,7 @@ public class ReceiptAttemptService {
     private final OptimisticLockingExecutor optimisticLockingExecutor;
     private final OrderLifecycle orderLifecycle;
     private final ReceiptAlerts alerts;
+    private final PersonalInvoiceTrigger personalInvoiceTrigger;
     private final Clock clock;
 
     @Autowired
@@ -58,9 +60,10 @@ public class ReceiptAttemptService {
                                  ReceiptEligibility eligibility, ReceiptWorkPublisher publisher,
                                  OptimisticLockingExecutor optimisticLockingExecutor,
                                  @org.springframework.context.annotation.Lazy OrderLifecycle orderLifecycle,
-                                 ReceiptAlerts alerts) {
+                                 ReceiptAlerts alerts, PersonalInvoiceTrigger personalInvoiceTrigger) {
         this(attempts, storesRepository, ordersRepository, orderItemsRepository, providerFactory, converter,
-                eligibility, publisher, optimisticLockingExecutor, orderLifecycle, alerts, Clock.systemDefaultZone());
+                eligibility, publisher, optimisticLockingExecutor, orderLifecycle, alerts, personalInvoiceTrigger,
+                Clock.systemDefaultZone());
     }
 
     ReceiptAttemptService(ReceiptAttemptStore attempts, StoresRepository storesRepository,
@@ -68,7 +71,7 @@ public class ReceiptAttemptService {
                           ReceiptProviderFactory providerFactory, ReceiptRequestConverter converter,
                           ReceiptEligibility eligibility, ReceiptWorkPublisher publisher,
                           OptimisticLockingExecutor optimisticLockingExecutor, OrderLifecycle orderLifecycle,
-                          ReceiptAlerts alerts, Clock clock) {
+                          ReceiptAlerts alerts, PersonalInvoiceTrigger personalInvoiceTrigger, Clock clock) {
         this.attempts = attempts;
         this.storesRepository = storesRepository;
         this.ordersRepository = ordersRepository;
@@ -80,6 +83,7 @@ public class ReceiptAttemptService {
         this.optimisticLockingExecutor = optimisticLockingExecutor;
         this.orderLifecycle = orderLifecycle;
         this.alerts = alerts;
+        this.personalInvoiceTrigger = personalInvoiceTrigger;
         this.clock = clock;
     }
 
@@ -275,10 +279,20 @@ public class ReceiptAttemptService {
         }).orElseThrow(() -> new ReceiptActionException("receipts.action.notFound"));
         Document document = new Document(receiptKey, receiptNumber, blankToNull(link), DocumentType.Receipt,
                 LocalDate.now(clock));
+        Order[] saved = new Order[1];
+        boolean[] added = new boolean[1];
         optimisticLockingExecutor.modifyAndSave(
                 () -> ordersRepository.findById(storeId, attempt.getOrderId()),
-                order -> order.addDocumentIfMissing(document),
+                order -> {
+                    int before = order.getDocuments().size();
+                    order.addDocumentIfMissing(document);
+                    added[0] = order.getDocuments().size() > before;
+                    saved[0] = order;
+                },
                 this::saveThroughLifecycle);
+        if (added[0]) {
+            personalInvoiceTrigger.onReceiptAttached(saved[0]);
+        }
     }
 
     /**

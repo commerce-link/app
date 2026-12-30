@@ -1,0 +1,19 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<body>
+<div layout:fragment="content">
+    <section class="cl-page">
+        <div class="cl-page-body is-wide">
+            <div th:replace="~{fragments/settings-header :: subpageWithActions(${pricesHref}, #{catalog.prices.title}, #{catalog.prices.run.title},
+                    #{catalog.prices.run.summary(${timestamp}, ${run.fileName()}, ${run.changedCount()}, ${run.rejectedCount()}, ${run.unchangedCount()})}, null)}"></div>
+            <div th:replace="~{fragments/settings-form :: savedAlert}"></div>
+            <div th:replace="~{fragments/settings-form :: warnAlert}"></div>
+            <section th:replace="~{catalog/price-import-lines :: lines(${run}, ${productHrefs})}"></section>
+        </div>
+    </section>
+    <script th:src="@{/js/table-filter.js}" defer></script>
+</div>
+</body>
+</html>

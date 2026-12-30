@@ -69,6 +69,7 @@ class CatalogTemplateTest {
         context.setVariable("productsTotal", 245);
         context.setVariable("scheduleText", "every 30 minutes");
         context.setVariable("settingsHref", "/dashboard/catalogs/c1/settings");
+        context.setVariable("pricesHref", "/dashboard/catalogs/c1/prices");
         context.setVariable("addCategoryHref", "/dashboard/catalogs/c1/category/new");
         context.setVariable("settingsSavedMessage", null);
         context.setVariable("catalogError", null);
@@ -86,6 +87,7 @@ class CatalogTemplateTest {
 
         // then
         assertThat(occurrences(html, "<h1")).isEqualTo(1);
+        assertThat(occurrences(html, "/dashboard/catalogs/c1/prices")).isEqualTo(1);
         assertThat(occurrences(html, "/dashboard/catalogs/c1/category/new")).isEqualTo(1);
         assertThat(html.indexOf("cl-page-actions")).isLessThan(html.indexOf("/dashboard/catalogs/c1/category/new"));
         assertThat(html).doesNotContain("??");

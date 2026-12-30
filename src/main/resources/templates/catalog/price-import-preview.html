@@ -1,0 +1,37 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<body>
+<div layout:fragment="content">
+    <section class="cl-page">
+        <div class="cl-page-body is-wide" th:with="changes=${run.changedCount()}">
+            <div th:replace="~{fragments/settings-header :: subpageWithActions(${pricesHref}, #{catalog.prices.title}, #{catalog.prices.preview.title},
+                    #{catalog.prices.summary(${run.fileName()}, ${changes}, ${run.rejectedCount()}, ${run.unchangedCount()})}, ~{::previewActions})}">
+                <th:block th:fragment="previewActions">
+                    <a class="cl-button" th:href="@{${pricesHref}}" th:text="#{general.cancel}"></a>
+                    <!--/* The file's text goes back as it was read and is evaluated again. Multipart, because encoding it
+                           for an ordinary form would inflate it past the server's limit. */-->
+                    <form th:if="${changes > 0 and changes <= maxChanges}" method="post" th:action="@{${confirmHref}}"
+                          enctype="multipart/form-data" data-cl-submit-once>
+                        <input type="hidden" name="fileName" th:value="${run.fileName()}">
+                        <input type="hidden" name="content" th:value="${content}">
+                        <button class="cl-button is-primary" type="submit" th:text="#{catalog.prices.confirm}"
+                                th:attr="data-cl-busy-label=#{catalog.prices.confirm.busy}"></button>
+                    </form>
+                </th:block>
+            </div>
+
+            <div th:if="${changes == 0 or changes > maxChanges}" class="cl-alert is-warn" role="status">
+                <i class="fas fa-exclamation-triangle cl-alert-icon" aria-hidden="true"></i>
+                <p class="cl-alert-text" th:text="${changes == 0} ? #{catalog.prices.preview.nothing} : #{catalog.prices.preview.tooMany(${maxChanges})}"></p>
+            </div>
+
+            <section th:replace="~{catalog/price-import-lines :: lines(${run}, ${productHrefs})}"></section>
+        </div>
+    </section>
+    <script th:src="@{/js/table-filter.js}" defer></script>
+    <script th:src="@{/js/submit-once.js}" defer></script>
+</div>
+</body>
+</html>

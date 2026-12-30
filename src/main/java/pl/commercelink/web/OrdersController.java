@@ -28,6 +28,7 @@ import pl.commercelink.inventory.Inventory;
 import pl.commercelink.inventory.InventoryView;
 import pl.commercelink.invoicing.InvoiceCreationEventPublisher;
 import pl.commercelink.invoicing.InvoiceIssueRefusal;
+import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.externaloffers.ExternalOfferLinking;
 import pl.commercelink.orders.*;
 import pl.commercelink.orders.filters.model.OrderFilter;
@@ -179,6 +180,8 @@ public class OrdersController extends BaseController {
 
     @Autowired
     private InvoiceCreationEventPublisher invoiceCreationEventPublisher;
+    @Autowired
+    private PersonalInvoiceTrigger personalInvoiceTrigger;
 
     @Autowired
     private BasketOrderImporter basketOrderImporter;
@@ -998,7 +1001,14 @@ public class OrdersController extends BaseController {
             return refuse(redirectAttributes, orderId, refusal, locale);
         }
 
-        invoiceCreationEventPublisher.publish(order, documentType, send);
+        try {
+            invoiceCreationEventPublisher.publish(order, documentType, send);
+        } catch (RuntimeException e) {
+            // the queue drops a second request for the same document within five minutes, and may answer it with an
+            // error when its "send to the customer" differs from the first one's
+            log.error("Invoice {} for order {} of store {} could not be ordered", documentType, orderId, getStoreId(), e);
+            return refuse(redirectAttributes, orderId, "order.invoicing.notOrdered", locale);
+        }
         issueStarted(redirectAttributes, orderId, "order.documents.issue.started", locale);
 
         return details(orderId);
@@ -2424,6 +2434,9 @@ public class OrdersController extends BaseController {
         document.setLink(link);
         order.addDocument(document);
         orderLifecycle.update(order);
+        if (document.getType() == DocumentType.Receipt) {
+            personalInvoiceTrigger.onReceiptAttached(order);
+        }
         OrderFlash.saved(redirectAttributes, messageSource.getMessage("order.documents.added", null, locale));
         return details(orderId);
     }

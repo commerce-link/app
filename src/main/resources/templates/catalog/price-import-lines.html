@@ -1,0 +1,73 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The rows of a price import, in its preview and in its result. A changed value stands above the one it replaces; a
+       rejected row shows what was typed. A product opens in a new tab, so a preview waiting to be confirmed stays open. */-->
+<section th:fragment="lines(run, productHrefs)" class="cl-card" aria-labelledby="price-lines-title" data-cl-table-filter
+         data-cl-filter-default="status:all" th:with="lines=${run.lines()}">
+    <div class="cl-card-head">
+        <h2 class="cl-card-title" id="price-lines-title" th:text="#{catalog.prices.lines.title}"></h2>
+    </div>
+    <p th:if="${lines.isEmpty()}" class="cl-list-empty" th:text="#{catalog.prices.lines.empty}"></p>
+    <th:block th:unless="${lines.isEmpty()}">
+        <div class="cl-table-toolbar" data-cl-filter-controls hidden>
+            <div class="cl-segmented" role="group" th:attr="aria-label=#{catalog.prices.status}">
+                <button type="button" class="cl-segment" data-cl-filter-group="status" data-cl-filter="all" aria-pressed="false">
+                    <span th:text="#{catalog.prices.status.all}"></span>
+                    <span class="cl-segment-count" th:text="${lines.size()}"></span>
+                </button>
+                <button type="button" class="cl-segment" data-cl-filter-group="status" aria-pressed="false"
+                        th:each="s : ${T(pl.commercelink.products.priceimport.PriceImportLine.Status).values()}"
+                        th:if="${run.count(s) > 0}"
+                        th:attr="data-cl-filter=${s.filter()}">
+                    <span th:text="#{'catalog.prices.status.' + ${s.name()}}"></span>
+                    <span class="cl-segment-count" th:text="${run.count(s)}"></span>
+                </button>
+            </div>
+        </div>
+        <table class="cl-table" aria-labelledby="price-lines-title">
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{catalog.prices.column.product}"></th>
+                <th scope="col" class="is-numeric" th:text="#{catalog.prices.column.min}"></th>
+                <th scope="col" class="is-numeric" th:text="#{catalog.prices.column.max}"></th>
+                <th scope="col" th:text="#{catalog.prices.column.suppliers}"></th>
+                <th scope="col" th:text="#{catalog.prices.column.status}"></th>
+                <th scope="col" class="is-numeric" th:text="#{catalog.prices.column.line}"></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="line : ${lines}" th:attr="data-cl-filter-status=${line.status().filter()}"
+                th:with="old=${line.previous()}, now=${line.next() ?: line.previous()}, rejected=${line.rejection() != null}">
+                <th scope="row" class="cl-table-key" th:attr="data-label=#{catalog.prices.column.product}">
+                    <a th:if="${line.productId() != null}" th:href="@{${productHrefs.get(line.productId())}}" target="_blank"
+                       rel="noopener" th:text="${line.productName() ?: line.row().pimId()}"></a>
+                    <span class="cl-table-sub" th:text="'PIM ' + ${line.row().pimId()} + ' · ' + ${line.row().categoryId()}"></span>
+                </th>
+                <td class="is-numeric" th:attr="data-label=#{catalog.prices.column.min}">
+                    <th:block th:replace="~{:: value(${rejected ? line.row().minGrossPrice() : now.minGrossPrice()}, ${old?.minGrossPrice()})}"></th:block>
+                </td>
+                <td class="is-numeric" th:attr="data-label=#{catalog.prices.column.max}">
+                    <th:block th:replace="~{:: value(${rejected ? line.row().maxGrossPrice() : now.maxGrossPrice()}, ${old?.maxGrossPrice()})}"></th:block>
+                </td>
+                <td th:attr="data-label=#{catalog.prices.column.suppliers}">
+                    <th:block th:replace="~{:: value(${rejected ? line.row().maxGrossSuppliers() : now.maxGrossSuppliers()}, ${old?.maxGrossSuppliers()})}"></th:block>
+                </td>
+                <td th:attr="data-label=#{catalog.prices.column.status}">
+                    <span class="cl-status" th:classappend="${line.status().tone()}" th:text="#{'catalog.prices.status.' + ${line.status().name()}}"></span>
+                    <span th:if="${rejected}" class="cl-table-sub" th:text="#{'catalog.prices.rejection.' + ${line.rejection().name()}}"></span>
+                </td>
+                <td class="is-numeric" th:attr="data-label=#{catalog.prices.column.line}" th:text="${line.row().line()}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</section>
+
+<th:block th:fragment="value(shown, old)">
+    <span th:text="${#strings.isEmpty(shown)} ? '—' : ${shown}"></span>
+    <span th:if="${old != null and #strings.toString(old) != #strings.toString(shown)}" class="cl-table-sub"
+          th:text="#{catalog.prices.was(${#strings.isEmpty(old) ? '—' : #strings.toString(old)})}"></span>
+</th:block>
+</body>
+</html>

@@ -6,6 +6,7 @@ import org.springframework.context.support.StaticMessageSource;
 import pl.commercelink.documents.Document;
 import pl.commercelink.documents.DocumentType;
 import pl.commercelink.notifications.StoreNotificationService;
+import pl.commercelink.invoicing.PersonalInvoiceTrigger;
 import pl.commercelink.orders.Order;
 import pl.commercelink.orders.OrderItemsRepository;
 import pl.commercelink.orders.OrderLifecycle;
@@ -48,6 +49,7 @@ class ReceiptAttemptServiceTest {
     private final FakeReceiptProvider provider = new FakeReceiptProvider();
     private final OptimisticLockingExecutor locking = mock(OptimisticLockingExecutor.class);
     private final ReceiptAlerts alerts = mock(ReceiptAlerts.class);
+    private final PersonalInvoiceTrigger personalInvoiceTrigger = mock(PersonalInvoiceTrigger.class);
     private ReceiptAttemptService service;
     private Store store;
     private Order order;
@@ -67,7 +69,7 @@ class ReceiptAttemptServiceTest {
         doAnswer(ReceiptAttemptServiceTest::modifyAndSave).when(locking).modifyAndSave(any(), any(), any());
         service = new ReceiptAttemptService(attempts, stores, orders, orderItems, factory,
                 new ReceiptRequestConverter(), new ReceiptEligibility(factory), publisher, locking, lifecycle,
-                alerts, clock);
+                alerts, personalInvoiceTrigger, clock);
     }
 
     // Mirrors the real OptimisticLockingExecutor: load, modify, save — used both as the default stub and, in one
@@ -508,7 +510,7 @@ class ReceiptAttemptServiceTest {
         ReceiptAttemptStore counting = org.mockito.Mockito.spy(attempts);
         ReceiptAttemptService countingService = new ReceiptAttemptService(counting, stores, orders, orderItems, factory,
                 new ReceiptRequestConverter(), new ReceiptEligibility(factory), publisher, locking, lifecycle,
-                alerts, clock);
+                alerts, personalInvoiceTrigger, clock);
         ReceiptOrderState none = countingService.orderState(store, order, alerts, java.util.Locale.ENGLISH);
 
         // when: an attempt starts issuing
@@ -562,6 +564,19 @@ class ReceiptAttemptServiceTest {
             assertThat(d.getNumber()).isEqualTo("PAR/1/09");
         });
         verify(lifecycle).update(order);
+    }
+
+    @Test
+    void closeManuallyReportsTheReceiptForThePersonalInvoiceOnce() {
+        // given
+        service.startAutomatic(store, order);
+        service.closeManually(STORE_ID, ORDER_ID + ":R1", "PAR/1/09", null, "operator");
+
+        // when: the same close is repeated, the document is already on the order
+        service.closeManually(STORE_ID, ORDER_ID + ":R1", "PAR/1/09", null, "operator");
+
+        // then
+        verify(personalInvoiceTrigger).onReceiptAttached(order);
     }
 
     @Test
@@ -704,7 +719,7 @@ class ReceiptAttemptServiceTest {
         ReceiptAlerts realAlerts = new ReceiptAlerts(notifications, messages, factory);
         service = new ReceiptAttemptService(attempts, stores, orders, orderItems, factory,
                 new ReceiptRequestConverter(), new ReceiptEligibility(factory), publisher, locking, lifecycle,
-                realAlerts, clock);
+                realAlerts, personalInvoiceTrigger, clock);
         String key = ORDER_ID + ":R1";
         service.startAutomatic(store, order);
         attempts.update(STORE_ID, key, a -> {
