@@ -7,6 +7,8 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.commercelink.invoicing.InvoicingProviderFactory;
+import pl.commercelink.documents.Document;
+import pl.commercelink.documents.DocumentType;
 import pl.commercelink.invoicing.api.Invoice;
 import pl.commercelink.invoicing.api.InvoiceDirection;
 import pl.commercelink.invoicing.api.InvoicingProvider;
@@ -244,6 +246,22 @@ class InvoiceAutoSyncServiceTest {
         assertThat(result.needsReview()).isEqualTo(1);
         assertThat(result.synced()).isEmpty();
         verifyNoInteractions(invoiceLinkingService, invoiceSyncService);
+    }
+
+    @Test
+    void proformaTheDeliveryWasCreatedFromIsNotTakenForItsInvoice() {
+        // given
+        Delivery fromProforma = delivery("11111111-aaaa", "ZK/1", DAY);
+        fromProforma.addDocument(new Document("pro-1", "PRO/1", null, DocumentType.Proforma));
+        backlogWithTimeToSpare(fromProforma);
+        when(provider.fetchInvoicesByOrderId("ZK/1", InvoiceDirection.Purchase)).thenReturn(List.of(invoice("pro-1")));
+
+        // when
+        InvoiceAutoSyncResult result = service.run(STORE, null);
+
+        // then
+        assertThat(result.noInvoice()).isEqualTo(1);
+        verifyNoInteractions(previewBuilder, invoiceLinkingService, invoiceSyncService);
     }
 
     @Test

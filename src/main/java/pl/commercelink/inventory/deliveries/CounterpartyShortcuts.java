@@ -25,19 +25,23 @@ public class CounterpartyShortcuts {
                 .filter(candidate -> candidate.getSupplierName().equals(provider))
                 .findFirst()
                 .orElse(null);
-        if (connection != null) {
-            String configured = StringUtils.trimToNull(connection.getBillingShortcut());
-            if (configured != null) {
-                return configured;
-            }
-            if (SupplierIdentity.hasToken(provider)) {
-                return SupplierIdentity.isManual(provider)
-                        ? SupplierLabels.labelOf(connection)
-                        : SupplierIdentity.typeOf(provider);
-            }
-        }
         // Legacy identities and deliveries whose provider was overwritten by an old invoice sync
         // keep resolving exactly as before this feature.
-        return provider;
+        return connection == null ? provider : ofConnection(connection);
+    }
+
+    /** The shortcut a delivery from this connection is looked up under until an invoice sync says otherwise. */
+    public String ofConnection(StoreSupplierConnection connection) {
+        String configured = StringUtils.trimToNull(connection.getBillingShortcut());
+        if (configured != null) {
+            return configured;
+        }
+        String identity = connection.getSupplierName();
+        if (SupplierIdentity.hasToken(identity)) {
+            return SupplierIdentity.isManual(identity)
+                    ? SupplierLabels.labelOf(connection)
+                    : SupplierIdentity.typeOf(identity);
+        }
+        return identity;
     }
 }

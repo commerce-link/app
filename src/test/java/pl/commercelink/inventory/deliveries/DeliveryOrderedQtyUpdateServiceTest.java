@@ -7,6 +7,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.commercelink.documents.Document;
+import pl.commercelink.documents.DocumentType;
 import pl.commercelink.orders.event.Event;
 import pl.commercelink.starter.util.OperationResult;
 import pl.commercelink.warehouse.builtin.WarehouseAllocationsManager;
@@ -171,6 +172,19 @@ class DeliveryOrderedQtyUpdateServiceTest {
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getMessage()).isEqualTo("error.message.delivery.qty.not.editable");
         verifyNoInteractions(warehouseAllocationsManager, deliveriesRepository);
+    }
+
+    @Test
+    void proformaLeavesTheOrderedQuantityEditable() {
+        // given
+        Delivery delivery = delivery(warehouseAllocation("warehouse-item-1", 2, 10.0, true));
+        delivery.addDocument(new Document("inv-9", "PRO/9/2026", null, DocumentType.Proforma));
+
+        // when
+        OperationResult<Void> result = deliveryOrderedQtyUpdateService.run(STORE_ID, delivery.getDeliveryId(), EAN, 5);
+
+        // then
+        assertThat(result.isSuccess()).isTrue();
     }
 
     @Test

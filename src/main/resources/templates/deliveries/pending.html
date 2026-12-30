@@ -12,6 +12,24 @@
             <a class="cl-back" th:href="@{${page.backHref()}}"><span aria-hidden="true">‹</span> <span th:text="#{deliveries.pending.back}"></span></a>
             <div class="cl-page-header-row">
                 <h1 class="cl-page-title" th:text="#{deliveries.pending.title}"></h1>
+                <!--/* A delivery ordered outside the system, recorded from the supplier's pro-forma in the invoicing
+                       system (store admin only); without such a system the action stays visible, greyed out, with the
+                       reason next to it. */-->
+                <div class="cl-page-actions" th:if="${fromInvoiceOffered}">
+                    <a th:if="${fromInvoiceAvailable}" class="cl-button" th:href="@{/dashboard/deliveries/from-invoice}">
+                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-file-alt"></i></span>
+                        <span th:text="#{deliveries.fromInvoice.title}"></span>
+                    </a>
+                    <th:block th:unless="${fromInvoiceAvailable}">
+                        <button type="button" class="cl-button" aria-disabled="true" aria-describedby="from-invoice-reason">
+                            <span class="icon is-small" aria-hidden="true"><i class="fas fa-file-alt"></i></span>
+                            <span th:text="#{deliveries.fromInvoice.title}"></span>
+                        </button>
+                        <p class="cl-help is-note" id="from-invoice-reason">
+                            <a th:href="@{/dashboard/store/invoicing}" th:text="#{payments.sync.unavailable}"></a>
+                        </p>
+                    </th:block>
+                </div>
             </div>
             <p class="cl-page-lead" th:text="#{deliveries.pending.lead}"></p>
         </header>

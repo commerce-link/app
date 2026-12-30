@@ -208,6 +208,13 @@ public class Delivery {
         return documents.stream().anyMatch(doc -> doc.getType() == documentType && doc.isExternal());
     }
 
+    /** True for the pro-forma the delivery was created from: the invoice lookups must not take it for the VAT invoice. */
+    @DynamoDBIgnore
+    public boolean holdsProforma(String documentId) {
+        return documents.stream()
+                .anyMatch(doc -> doc.getType() == DocumentType.Proforma && StringUtils.equals(doc.getId(), documentId));
+    }
+
     @DynamoDBIgnore
     public Document findDocumentById(String documentId) {
         return documents.stream()
@@ -759,6 +766,14 @@ public class Delivery {
         if (document.getType() == DocumentType.InvoiceVat) {
             this.synced = false;
         }
+    }
+
+    /**
+     * A pro-forma only announces the order: quantities and prices stay open until the goods receipt or the invoice.
+     */
+    @DynamoDBIgnore
+    public boolean hasDocumentsFixingItems() {
+        return documents.stream().anyMatch(document -> document.getType() != DocumentType.Proforma);
     }
 
     public void removeDocument(Document document) {

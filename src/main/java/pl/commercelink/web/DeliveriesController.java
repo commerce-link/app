@@ -617,12 +617,12 @@ public class DeliveriesController {
     }
 
     /**
-     * The page offers unlinking only for a VAT invoice; unlinking removes whatever document matches the id, so a forged
-     * id of a goods receipt (PZ) would otherwise strip it from the delivery.
+     * The page offers unlinking only for a VAT invoice and a pro-forma; unlinking removes whatever document matches the
+     * id, so a forged id of a goods receipt (PZ) would otherwise strip it from the delivery.
      */
     private static Document linkedInvoiceOrNotFound(Delivery delivery, String invoiceId) {
         Document invoice = delivery == null ? null : delivery.findDocumentById(invoiceId);
-        if (invoice == null || invoice.getType() != DocumentType.InvoiceVat) {
+        if (invoice == null || !invoice.hasOneOfTypes(DocumentType.InvoiceVat, DocumentType.Proforma)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return invoice;

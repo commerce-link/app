@@ -32,8 +32,8 @@
                 </p>
                 <p th:if="${doc.issuedAt() != null}" class="cl-list-desc" th:text="#{deliveries.details.documents.issued(${doc.issuedAt()})}"></p>
             </div>
-            <div th:if="${doc.syncHref() != null}" class="cl-list-actions">
-                <a class="cl-link-button" th:href="@{${doc.syncHref()}}"
+            <div th:if="${doc.unlinkHref() != null}" class="cl-list-actions">
+                <a th:if="${doc.syncHref() != null}" class="cl-link-button" th:href="@{${doc.syncHref()}}"
                    th:attr="aria-label=#{deliveries.details.documents.sync.for(${doc.number()})}" th:text="#{deliveries.details.documents.sync}"></a>
                 <a class="cl-link-button is-danger" th:href="@{${doc.unlinkHref()}}" data-cl-confirm data-cl-confirm-tone="primary"
                    th:attr="aria-label=#{deliveries.details.documents.unlink.for(${doc.number()})},

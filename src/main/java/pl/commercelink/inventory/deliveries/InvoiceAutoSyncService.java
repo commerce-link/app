@@ -136,7 +136,7 @@ public class InvoiceAutoSyncService {
         if (StringUtils.isBlank(delivery.getExternalDeliveryId()) || delivery.isExternalDeliveryIdProvisional()) {
             return Outcome.NO_INVOICE;
         }
-        List<Invoice> invoices = invoicesAwaitingApproval(provider, delivery.getExternalDeliveryId());
+        List<Invoice> invoices = invoicesAwaitingApproval(provider, delivery);
         if (invoices.isEmpty()) {
             return Outcome.NO_INVOICE;
         }
@@ -150,8 +150,11 @@ public class InvoiceAutoSyncService {
         };
     }
 
-    private static List<Invoice> invoicesAwaitingApproval(InvoicingProvider provider, String orderNumber) {
-        List<Invoice> invoices = provider.fetchInvoicesByOrderId(orderNumber, InvoiceDirection.Purchase);
-        return invoices == null ? List.of() : invoices.stream().filter(invoice -> !invoice.approved()).toList();
+    private static List<Invoice> invoicesAwaitingApproval(InvoicingProvider provider, Delivery delivery) {
+        List<Invoice> invoices = provider.fetchInvoicesByOrderId(delivery.getExternalDeliveryId(), InvoiceDirection.Purchase);
+        // the pro-forma a delivery was created from matches it line by line and would be synced as its VAT invoice
+        return invoices == null ? List.of() : invoices.stream()
+                .filter(invoice -> !invoice.approved() && !delivery.holdsProforma(invoice.id()))
+                .toList();
     }
 }

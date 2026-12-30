@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import static org.apache.commons.lang3.StringUtils.trimToNull;
 
 @Component
 public class  DeliveriesRepository extends DynamoDbRepository<Delivery> {
@@ -61,20 +62,45 @@ public class  DeliveriesRepository extends DynamoDbRepository<Delivery> {
                 .build());
     }
 
-    public Optional<Delivery> findByExternalDeliveryId(String storeId, String externalDeliveryId) {
+    /**
+     * The supplier's newest delivery with this order number, compared like the invoicing side does (Invoice.hasOrderId):
+     * trimmed and ignoring case, which a filter expression cannot do. The delivery is partial and must never be saved back.
+     */
+    public Optional<Delivery> findNewestByOrderNumber(String storeId, String provider, String orderNumber) {
         Delivery deliveryKey = new Delivery();
         deliveryKey.setStoreId(storeId);
 
-        Map<String, AttributeValue> expressionAttributeValues = new HashMap<>();
-        expressionAttributeValues.put(":externalDeliveryId", new AttributeValue().withS(externalDeliveryId));
+        DynamoDBQueryExpression<Delivery> queryExpression = new DynamoDBQueryExpression<Delivery>()
+                .withHashKeyValues(deliveryKey)
+                .withFilterExpression("provider = :provider")
+                .withExpressionAttributeValues(Map.of(":provider", new AttributeValue().withS(provider)))
+                .withProjectionExpression("storeId, deliveryId, externalDeliveryId, orderedAt")
+                .withConsistentRead(true);
+
+        String wanted = orderNumber.trim();
+        return dynamoDBMapper.query(Delivery.class, queryExpression)
+                .stream()
+                .filter(delivery -> wanted.equalsIgnoreCase(trimToNull(delivery.getExternalDeliveryId())))
+                .max(Comparator.comparing(Delivery::getOrderedAt, Comparator.nullsFirst(Comparator.naturalOrder())));
+    }
+
+    /**
+     * The delivery that already holds this invoice, as a document of any type. Documents are a list of maps, which a
+     * filter expression cannot search by a field, so they are matched here. The delivery is partial - the keys and the
+     * documents only - and must never be saved back.
+     */
+    public Optional<Delivery> findByInvoiceId(String storeId, String invoiceId) {
+        Delivery deliveryKey = new Delivery();
+        deliveryKey.setStoreId(storeId);
 
         DynamoDBQueryExpression<Delivery> queryExpression = new DynamoDBQueryExpression<Delivery>()
                 .withHashKeyValues(deliveryKey)
-                .withFilterExpression("externalDeliveryId = :externalDeliveryId")
-                .withExpressionAttributeValues(expressionAttributeValues);
+                .withProjectionExpression("storeId, deliveryId, documents")
+                .withConsistentRead(true);
 
         return dynamoDBMapper.query(Delivery.class, queryExpression)
                 .stream()
+                .filter(delivery -> delivery.getDocuments().stream().anyMatch(document -> document.hasId(invoiceId)))
                 .findFirst();
     }
 

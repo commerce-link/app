@@ -122,7 +122,7 @@ public final class DeliveryRules {
         if (!viewer.manages() || delivery.isDropship()) {
             return ActionState.hidden();
         }
-        if (!delivery.getDocuments().isEmpty()) {
+        if (delivery.hasDocumentsFixingItems()) {
             return ActionState.off(DOCUMENTS);
         }
         if (delivery.hasBeenReceived() || receivedQty >= orderedQty) {
@@ -138,7 +138,7 @@ public final class DeliveryRules {
         if (!viewer.manages() || delivery.isDropship()) {
             return ActionState.hidden();
         }
-        if (!delivery.getDocuments().isEmpty()) {
+        if (delivery.hasDocumentsFixingItems()) {
             return ActionState.off(DOCUMENTS);
         }
         if (delivery.hasBeenReceived() || receivedQty >= orderedQty) {
