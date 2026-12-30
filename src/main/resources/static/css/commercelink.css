@@ -1378,6 +1378,11 @@ body.cl-drawer-open .cl-sidebar {
     color: var(--cl-ink);
 }
 
+/* A warning that is a field of its form: its error follows it closely, like under an input */
+.cl-page .cl-field > .cl-alert {
+    margin-bottom: 0;
+}
+
 .cl-page .cl-alert:focus-visible {
     outline: 2px solid var(--cl-accent);
     outline-offset: 2px;
@@ -1484,6 +1489,7 @@ body.cl-drawer-open .cl-sidebar {
 }
 
 .cl-check input {
+    flex-shrink: 0;
     width: 16px;
     height: 16px;
     margin: 0;
@@ -7574,6 +7580,14 @@ a.cl-link-button:hover {
     font-size: 13px;
     line-height: 1.4;
     color: var(--cl-ink-2);
+}
+
+/* A note under a card's rows that is an inset itself (what a summary has to say about its numbers) */
+.cl-page p.cl-help.cl-card-inset {
+    margin: 0;
+    padding-top: 0;
+    font-size: 13px;
+    line-height: 1.4;
 }
 
 /* Narrow fields: a quantity in a table row, a short code. */

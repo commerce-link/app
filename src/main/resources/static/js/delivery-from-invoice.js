@@ -152,11 +152,19 @@
     }
 
     // The warning about a delivery with the same order number names one supplier and one number. With another of either
-    // it may no longer be true, and the save asks again when it is.
+    // it may no longer be true, and the save asks again when it is. The error of a refused save goes with it.
     function dropSameNumber() {
         var warning = form.querySelector('[data-cl-same-number]');
+        var error = document.querySelector('[data-cl-error-summary] a[href="#confirmedDeliveryId"]');
         if (warning) {
             warning.remove();
+        }
+        if (error) {
+            var summary = error.closest('[data-cl-error-summary]');
+            error.closest('li').remove();
+            if (!summary.querySelector('li')) {
+                summary.remove();
+            }
         }
     }
 
