@@ -79,7 +79,7 @@
     }
 
     function syncSummary() {
-        var products = 0, pieces = 0, shipping = 0, payment = 0, net = 0, undecided = 0;
+        var products = 0, pieces = 0, shipping = 0, payment = 0, net = 0, undecided = 0, counted = 0;
         lines.forEach(function (line) {
             var role = part(line, 'line-role').value;
             var qty = number(part(line, 'line-qty'));
@@ -95,6 +95,9 @@
             } else if (role === '') {
                 undecided++;
             }
+            if (role !== '' && role !== 'SKIP') {
+                counted += qty;
+            }
         });
         var summary = form.querySelector('[data-cl-summary]');
         summary.hidden = false;
@@ -104,6 +107,26 @@
         summary.querySelector('[data-cl-sum-payment]').textContent = formatAmount(payment);
         summary.querySelector('[data-cl-sum-undecided]').textContent = undecided;
         summary.querySelector('[data-cl-sum-net]').textContent = formatAmount(net + shipping + payment);
+        syncDifference(summary, net + shipping + payment, undecided, counted);
+    }
+
+    // How far the delivery is from the invoice it is made from: a skipped discount or a fractional quantity changes the
+    // value unseen. Only shown once every line has its decision, and a difference the rounding of the prices explains
+    // gets no warning. It never stops the save.
+    function syncDifference(summary, net, undecided, counted) {
+        var field = summary.querySelector('[data-cl-sum-difference]');
+        if (!field) {
+            return;
+        }
+        var difference = Math.round((net - Number(summary.getAttribute('data-invoice-net'))) * 100) / 100;
+        var rounding = Number(summary.getAttribute('data-invoice-rounding')) * counted + 0.005;
+        var note = form.querySelector('[data-cl-difference-note]');
+        var reported = undecided === 0 && Math.abs(difference) > rounding;
+        field.textContent = undecided > 0 ? '\u2014' : (difference > 0 ? '+' : '') + formatAmount(difference);
+        note.hidden = !reported;
+        note.textContent = reported
+            ? note.getAttribute(difference > 0 ? 'data-higher' : 'data-lower').replace('{0}', formatAmount(Math.abs(difference)))
+            : '';
     }
 
     function sync(line) {

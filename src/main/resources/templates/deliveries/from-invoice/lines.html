@@ -191,7 +191,8 @@
                 <aside class="cl-layout-side is-sticky">
                     <section class="cl-card" aria-labelledby="summary-title">
                         <div class="cl-card-head"><h2 class="cl-card-title" id="summary-title" th:text="#{deliveries.create.summary}"></h2></div>
-                        <dl class="cl-kv is-column cl-card-inset" data-cl-summary hidden>
+                        <dl class="cl-kv is-column cl-card-inset" data-cl-summary hidden
+                            th:attr="data-invoice-net=${page.invoiceTotal()?.net()}, data-invoice-rounding=${page.invoiceTotal()?.roundingPerPiece()}">
                             <div><dt th:text="#{deliveries.create.summary.products}"></dt><dd class="is-numeric" data-cl-sum-products>0</dd></div>
                             <div><dt th:text="#{deliveries.create.summary.pieces}"></dt><dd class="is-numeric" data-cl-sum-pieces>0</dd></div>
                             <div><dt th:text="#{deliveries.create.field.shipping}"></dt><dd class="is-numeric" data-cl-sum-shipping>0,00</dd></div>
@@ -199,7 +200,15 @@
                             <div><dt th:text="#{deliveries.fromInvoice.summary.undecided}"></dt><dd class="is-numeric" data-cl-sum-undecided>0</dd></div>
                             <div class="cl-kv-total"><dt th:text="#{deliveries.create.summary.net}"></dt>
                                 <dd class="is-numeric"><output data-cl-sum-net aria-live="polite">0,00</output> <span th:text="${page.currency()}"></span></dd></div>
+                            <th:block th:if="${page.invoiceTotal() != null}">
+                                <div><dt th:text="#{deliveries.fromInvoice.summary.invoice}"></dt><dd class="is-numeric" th:text="|${page.invoiceTotal().text()} ${page.currency()}|"></dd></div>
+                                <div><dt th:text="#{deliveries.fromInvoice.summary.difference}"></dt>
+                                    <dd class="is-numeric"><span data-cl-sum-difference>—</span> <span th:text="${page.currency()}"></span></dd></div>
+                            </th:block>
                         </dl>
+                        <p class="cl-help is-warn cl-card-inset" th:if="${page.invoiceTotal() != null}" data-cl-difference-note aria-live="polite" hidden
+                           th:attr="data-higher=#{deliveries.fromInvoice.summary.higher('{0}', ${page.currency()})},
+                                    data-lower=#{deliveries.fromInvoice.summary.lower('{0}', ${page.currency()})}"></p>
                         <p class="cl-help cl-card-inset" th:if="${page.foreignCurrency() != null}"
                            th:text="#{deliveries.fromInvoice.currency.note(${page.foreignCurrency()}, ${page.currency()})}"></p>
                         <div class="cl-card-footer is-stacked">

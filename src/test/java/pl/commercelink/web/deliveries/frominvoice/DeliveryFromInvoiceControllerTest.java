@@ -44,6 +44,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -360,6 +361,33 @@ class DeliveryFromInvoiceControllerTest {
     }
 
     @Test
+    void panelCarriesTheInvoiceNetToCompareWith() {
+        // when
+        InvoiceDeliveryPage page = panelOf(invoice("PLN", new Price(1245, 1531.35), 1));
+
+        // then
+        assertThat(page.invoiceTotal()).isEqualTo(new InvoiceDeliveryPage.InvoiceTotal(1245, "1\u00a0245,00", 0.005));
+    }
+
+    @Test
+    void foreignInvoiceTotalIsConvertedAtItsRate() {
+        // when
+        InvoiceDeliveryPage page = panelOf(invoice("EUR", new Price(1245, 1531.35), 4.25));
+
+        // then
+        assertThat(page.invoiceTotal().net()).isEqualTo(5291.25);
+        assertThat(page.invoiceTotal().text()).isEqualTo("5\u00a0291,25");
+        assertThat(page.invoiceTotal().roundingPerPiece()).isCloseTo(0.02625, within(1e-9));
+    }
+
+    @Test
+    void invoiceWithoutATotalHasNothingToCompare() {
+        // when / then
+        assertThat(panelOf(invoice("PLN", null, 1)).invoiceTotal()).isNull();
+        assertThat(panelOf(invoice("PLN", new Price(0, 0), 1)).invoiceTotal()).isNull();
+    }
+
+    @Test
     void invoicingSystemFailureGoesBackToTheStartWithAMessage() {
         // given
         when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenThrow(new IllegalStateException("timeout"));
@@ -448,6 +476,13 @@ class DeliveryFromInvoiceControllerTest {
         assertThat(hints).isEqualTo(new SupplierHints(Map.of(), "1.23"));
     }
 
+    private InvoiceDeliveryPage panelOf(Invoice invoice) {
+        when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenReturn(Optional.of(invoice));
+        ExtendedModelMap model = new ExtendedModelMap();
+        controller.lines("inv-9", model, new RedirectAttributesModelMap(), PL);
+        return (InvoiceDeliveryPage) model.get("page");
+    }
+
     private static Delivery sameNumberDelivery() {
         Delivery delivery = new Delivery(STORE, "ZAM/7", "Acme");
         delivery.setOrderedAt(LocalDateTime.of(2026, 12, 20, 9, 30));
@@ -459,8 +494,12 @@ class DeliveryFromInvoiceControllerTest {
     }
 
     private static Invoice invoice(String currency) {
-        return new Invoice("inv-9", "PRO/9/2026", "ZAM/7", new Price(1245, 1531.35), "https://invoices.example/9",
-                currency, 1.0, false, null,
+        return invoice(currency, new Price(1245, 1531.35), 1);
+    }
+
+    private static Invoice invoice(String currency, Price amount, double exchangeRate) {
+        return new Invoice("inv-9", "PRO/9/2026", "ZAM/7", amount, "https://invoices.example/9",
+                currency, exchangeRate, false, null,
                 List.of(new InvoicePosition("p1", "Towar z faktury", 3, Price.fromNet(410)),
                         new InvoicePosition("p2", "Transport", 1, Price.fromNet(15))),
                 null, null);

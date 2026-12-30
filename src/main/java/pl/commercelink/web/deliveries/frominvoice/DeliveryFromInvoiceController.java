@@ -75,6 +75,7 @@ public class DeliveryFromInvoiceController {
     private static final String START_VIEW = "deliveries/from-invoice/start";
     private static final String LINES_VIEW = "deliveries/from-invoice/lines";
     private static final String P = "deliveries.fromInvoice.";
+    private static final double HALF_A_CENT = 0.005;
 
     private final InvoiceDeliveryService invoiceDeliveries;
     private final StoresRepository storesRepository;
@@ -284,14 +285,16 @@ public class DeliveryFromInvoiceController {
             lines.add(new InvoiceDeliveryPage.InvoiceLine(i + 1, position.name(), position.qty(),
                     Money.format(netOf(position))));
         }
+        String currency = lineCurrency(positions);
+        String foreignCurrency = foreignCurrencyOf(invoice, currency);
         model.addAttribute("page", new InvoiceDeliveryPage(invoice.id(), invoice.number(),
                 OrderPageModelFactory.safeWebUrl(invoice.viewUrl()), sellerName(invoice.seller()),
                 supplierLabels.forStoreId(storeId).options(), supplierSuggested, taxOf(supplier), lines,
                 linesHref(invoice.id()), START, json(waitingAt(storeId, supplier)),
-                lineCurrency(positions), foreignCurrencyOf(invoice, lineCurrency(positions)),
+                currency, foreignCurrency,
                 sameNumber == null ? null : new InvoiceDeliveryPage.SameNumber(sameNumber.getDeliveryId(),
                         sameNumber.getShortenedDeliveryId(), OrderFormats.date(sameNumber.getOrderedAt()),
-                        detailsHref(sameNumber.getDeliveryId()))));
+                        detailsHref(sameNumber.getDeliveryId())), totalOf(invoice, foreignCurrency)));
         model.addAttribute("form", form);
         model.addAttribute("supplierErrorField", errors == null ? null : errors.supplierField());
         model.addAttribute("errors", errors == null ? Map.of() : errors.messages());
@@ -323,6 +326,23 @@ public class DeliveryFromInvoiceController {
     private static String foreignCurrencyOf(Invoice invoice, String lineCurrency) {
         return isBlank(invoice.currency()) || invoice.currency().trim().equalsIgnoreCase(lineCurrency)
                 ? null : invoice.currency().trim();
+    }
+
+    /** Unlike the lines, the total of an invoice in a foreign currency arrives unconverted. */
+    private static InvoiceDeliveryPage.InvoiceTotal totalOf(Invoice invoice, String foreignCurrency) {
+        if (invoice.amount() == null || invoice.amount().netValue() == 0) {
+            return null;
+        }
+        if (foreignCurrency == null) {
+            return totalOf(invoice.amount().netValue(), HALF_A_CENT);
+        }
+        double rate = invoice.exchangeRate() > 0 ? invoice.exchangeRate() : 1;
+        // the price of a piece is rounded twice: in the invoice's currency and again after the conversion
+        return totalOf(invoice.amount().netValue() * rate, HALF_A_CENT * (rate + 1));
+    }
+
+    private static InvoiceDeliveryPage.InvoiceTotal totalOf(double net, double roundingPerPiece) {
+        return new InvoiceDeliveryPage.InvoiceTotal(Money.round(net), Money.format(net), roundingPerPiece);
     }
 
     private static String grossOf(Invoice invoice) {
