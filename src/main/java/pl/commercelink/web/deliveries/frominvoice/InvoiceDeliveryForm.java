@@ -36,6 +36,8 @@ public class InvoiceDeliveryForm {
     private String supplier;
     private String customSupplier;
     private String externalDeliveryId;
+    // the delivery with the same order number the operator said this one is separate from
+    private String confirmedDeliveryId;
     private String estimatedDeliveryAt;
     private String tax;
     private String paymentTerms;
@@ -94,7 +96,8 @@ public class InvoiceDeliveryForm {
         }
     }
 
-    public Errors validate(SupplierChoice.Resolution chosenSupplier) {
+    /** sameNumberDeliveryId: the supplier's delivery already having this order number, or null. */
+    public Errors validate(SupplierChoice.Resolution chosenSupplier, String sameNumberDeliveryId) {
         Errors errors = new Errors(new LinkedHashMap<>(), new HashMap<>());
         if (!chosenSupplier.accepted()) {
             errors.add(SupplierChoice.CUSTOM.equals(supplier) ? "supplier-custom" : "supplier",
@@ -102,6 +105,9 @@ public class InvoiceDeliveryForm {
         }
         if (isBlank(externalDeliveryId)) {
             errors.add("externalDeliveryId", "deliveries.create.error.orderNumber");
+        }
+        if (sameNumberDeliveryId != null && !sameNumberDeliveryId.equals(confirmedDeliveryId)) {
+            errors.add("confirmedDeliveryId", P + "sameNumber");
         }
         if (isBlank(estimatedDeliveryAt)) {
             errors.add("estimatedDeliveryAt", "deliveries.create.error.deliveryDate");

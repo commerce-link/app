@@ -68,6 +68,32 @@
                                            th:attr="aria-invalid=${invalid} ? 'true' : null, aria-describedby=${invalid} ? 'estimatedDeliveryAt-error' : null"/>
                                     <p th:replace="~{deliveries/create/parts :: fieldError('estimatedDeliveryAt', ${errors})}"></p>
                                 </div>
+                                <!--/* One order may come in two parts, so a repeated number asks instead of refusing. The box
+                                       carries the id of the delivery shown: another supplier or number asks again. */-->
+                                <div class="cl-span-6 cl-field" th:if="${page.sameNumber() != null}" data-cl-same-number
+                                     th:with="invalid=${errors.containsKey('confirmedDeliveryId')}">
+                                    <div class="cl-alert is-warn">
+                                        <i class="fas fa-exclamation-triangle cl-alert-icon" aria-hidden="true"></i>
+                                        <div>
+                                            <p class="cl-alert-text" id="same-number">
+                                                <span th:text="#{deliveries.fromInvoice.sameNumber(${form.externalDeliveryId})}"></span>
+                                                <a th:href="@{${page.sameNumber().href()}}" target="_blank" rel="noopener"
+                                                   th:text="${page.sameNumber().orderedAt() == null} ? ${page.sameNumber().shortId()}
+                                                            : #{deliveries.fromInvoice.sameNumber.link(${page.sameNumber().shortId()}, ${page.sameNumber().orderedAt()})}"></a>.
+                                                <span th:text="#{deliveries.fromInvoice.sameNumber.effect}"></span>
+                                            </p>
+                                            <label class="cl-check">
+                                                <input type="checkbox" id="confirmedDeliveryId" name="confirmedDeliveryId" required
+                                                       th:value="${page.sameNumber().deliveryId()}"
+                                                       th:checked="${page.sameNumber().deliveryId() == form.confirmedDeliveryId}"
+                                                       th:attr="aria-invalid=${invalid} ? 'true' : null,
+                                                                aria-describedby=${invalid} ? 'same-number confirmedDeliveryId-error' : 'same-number'"/>
+                                                <span th:text="#{deliveries.fromInvoice.sameNumber.confirm}"></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <p th:replace="~{deliveries/create/parts :: fieldError('confirmedDeliveryId', ${errors})}"></p>
+                                </div>
                                 <div class="cl-span-3 cl-field" th:with="invalid=${errors.containsKey('tax')}">
                                     <label class="cl-label" for="tax" th:text="#{deliveries.create.field.tax}"></label>
                                     <input class="cl-input" id="tax" name="tax" type="number" inputmode="decimal" step="0.01" min="1"

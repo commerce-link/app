@@ -126,6 +126,11 @@ public class InvoiceDeliveryService {
         return deliveriesRepository.findByInvoiceId(storeId, invoiceId).map(Delivery::getDeliveryId);
     }
 
+    /** The supplier's newest delivery under this order number: the same goods, or another part of the same order. */
+    public Optional<Delivery> deliveryWithOrderNumber(String storeId, String provider, String orderNumber) {
+        return deliveriesRepository.findNewestByOrderNumber(storeId, provider, orderNumber);
+    }
+
     /** Pieces waiting for orders in allocation at the supplier, by unified EAN: what a line of that product covers first. */
     public Map<String, Integer> waitingForOrders(String storeId, String provider) {
         Map<String, Integer> waiting = new HashMap<>();

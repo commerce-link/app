@@ -5,6 +5,7 @@ import pl.commercelink.inventory.deliveries.InvoiceDeliveryLine;
 import pl.commercelink.inventory.supplier.SupplierChoice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 class InvoiceDeliveryFormTest {
 
@@ -22,7 +23,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("SKIP", null, null, "", ""));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.isEmpty()).isTrue();
@@ -39,7 +40,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("", null, null, "1", "10"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages()).containsOnlyKeys("line-1-role");
@@ -54,7 +55,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("PRODUCT", "ABC-123", "X", "1", "10"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages())
@@ -71,7 +72,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("PRODUCT", " " + EAN + " ", "MON-2", "2", "11"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages()).containsOnlyKeys("line-1-ean");
@@ -86,7 +87,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("SHIPPING", null, null, "1,5", "abc"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages()).containsOnlyKeys("line-0-qty", "line-0-cost", "line-1-qty", "line-1-cost");
@@ -100,7 +101,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("SHIPPING", null, null, "1000000", "10d"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages()).containsOnlyKeys("line-0-cost", "line-1-qty", "line-1-cost");
@@ -114,7 +115,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("SKIP", null, null, "1", "15"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages()).containsOnlyKeys("lines");
@@ -130,7 +131,7 @@ class InvoiceDeliveryFormTest {
         form.getLines().add(line("PRODUCT", EAN, "MON-1", "1", "10"));
 
         // when
-        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER);
+        InvoiceDeliveryForm.Errors errors = form.validate(SUPPLIER, null);
 
         // then
         assertThat(errors.messages())
@@ -138,6 +139,21 @@ class InvoiceDeliveryFormTest {
                 .containsEntry("estimatedDeliveryAt", "deliveries.create.error.date")
                 .containsEntry("tax", "deliveries.create.error.tax")
                 .containsEntry("paymentTerms", "deliveries.create.error.notNegative");
+    }
+
+    @Test
+    void sameOrderNumberNeedsTheConfirmationOfThatDelivery() {
+        // given
+        InvoiceDeliveryForm form = header();
+        form.getLines().add(line("PRODUCT", EAN, "MON-1", "1", "10"));
+
+        // when / then
+        assertThat(form.validate(SUPPLIER, "delivery-1").messages())
+                .containsExactly(entry("confirmedDeliveryId", "deliveries.fromInvoice.error.sameNumber"));
+        form.setConfirmedDeliveryId("delivery-other");
+        assertThat(form.validate(SUPPLIER, "delivery-1").isEmpty()).isFalse();
+        form.setConfirmedDeliveryId("delivery-1");
+        assertThat(form.validate(SUPPLIER, "delivery-1").isEmpty()).isTrue();
     }
 
     private static InvoiceDeliveryForm header() {

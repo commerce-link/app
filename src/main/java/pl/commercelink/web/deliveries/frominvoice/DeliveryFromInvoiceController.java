@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 import pl.commercelink.externaloffers.OfferEans;
+import pl.commercelink.inventory.deliveries.Delivery;
 import pl.commercelink.inventory.deliveries.DeliveryTaxResolver;
 import pl.commercelink.inventory.deliveries.InvoiceDeliveryRequest;
 import pl.commercelink.inventory.deliveries.InvoiceDeliveryService;
@@ -37,6 +38,7 @@ import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 import pl.commercelink.web.orders.Money;
 import pl.commercelink.web.orders.OrderFlash;
+import pl.commercelink.web.orders.OrderFormats;
 import pl.commercelink.web.orders.OrderPageModelFactory;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -154,7 +156,7 @@ public class DeliveryFromInvoiceController {
             line.setUnitCost(Money.inputRounded(netOf(position)));
             form.getLines().add(line);
         }
-        addPage(model, storeId, invoice, form, suggested, suggested != null, null);
+        addPage(model, storeId, invoice, form, suggested, suggested != null, sameNumber(storeId, suggested, form), null);
         return LINES_VIEW;
     }
 
@@ -176,10 +178,11 @@ public class DeliveryFromInvoiceController {
             return "redirect:" + linesHref(invoiceId);
         }
         completeProducts(storeId, form, positions);
-        InvoiceDeliveryForm.Errors errors = form.validate(supplier);
+        Delivery sameNumber = sameNumber(storeId, supplier.accepted() ? supplier.identity() : null, form);
+        InvoiceDeliveryForm.Errors errors = form.validate(supplier, sameNumber == null ? null : sameNumber.getDeliveryId());
         if (!errors.isEmpty()) {
             response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
-            addPage(model, storeId, invoice, form, supplier.identity(), false, errors);
+            addPage(model, storeId, invoice, form, supplier.identity(), false, sameNumber, errors);
             return LINES_VIEW;
         }
         String deliveryId = invoiceDeliveries.create(storeId, new InvoiceDeliveryRequest(supplier.identity(),
@@ -242,6 +245,15 @@ public class DeliveryFromInvoiceController {
     }
 
     /**
+     * The supplier's delivery that already has the order number of the form. One order may come in two parts, so it does
+     * not stop the save: the operator says that this one is separate.
+     */
+    private Delivery sameNumber(String storeId, String supplier, InvoiceDeliveryForm form) {
+        return supplier == null || isBlank(form.getExternalDeliveryId()) ? null
+                : invoiceDeliveries.deliveryWithOrderNumber(storeId, supplier, form.getExternalDeliveryId().trim()).orElse(null);
+    }
+
+    /**
      * A product line with a known EAN gets the manufacturer code the operator left empty; a typed code is kept, since
      * the supplier's own code is what the goods arrive under. The name falls back to the invoice line's.
      */
@@ -264,7 +276,7 @@ public class DeliveryFromInvoiceController {
     }
 
     private void addPage(Model model, String storeId, Invoice invoice, InvoiceDeliveryForm form, String supplier,
-                         boolean supplierSuggested, InvoiceDeliveryForm.Errors errors) {
+                         boolean supplierSuggested, Delivery sameNumber, InvoiceDeliveryForm.Errors errors) {
         List<InvoiceDeliveryPage.InvoiceLine> lines = new ArrayList<>();
         List<InvoicePosition> positions = positions(invoice);
         for (int i = 0; i < positions.size(); i++) {
@@ -276,7 +288,10 @@ public class DeliveryFromInvoiceController {
                 OrderPageModelFactory.safeWebUrl(invoice.viewUrl()), sellerName(invoice.seller()),
                 supplierLabels.forStoreId(storeId).options(), supplierSuggested, taxOf(supplier), lines,
                 linesHref(invoice.id()), START, json(waitingAt(storeId, supplier)),
-                lineCurrency(positions), foreignCurrencyOf(invoice, lineCurrency(positions))));
+                lineCurrency(positions), foreignCurrencyOf(invoice, lineCurrency(positions)),
+                sameNumber == null ? null : new InvoiceDeliveryPage.SameNumber(sameNumber.getDeliveryId(),
+                        sameNumber.getShortenedDeliveryId(), OrderFormats.date(sameNumber.getOrderedAt()),
+                        detailsHref(sameNumber.getDeliveryId()))));
         model.addAttribute("form", form);
         model.addAttribute("supplierErrorField", errors == null ? null : errors.supplierField());
         model.addAttribute("errors", errors == null ? Map.of() : errors.messages());

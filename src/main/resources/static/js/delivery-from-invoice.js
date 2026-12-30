@@ -128,7 +128,19 @@
         lines.forEach(syncLine);
     }
 
+    // The warning about a delivery with the same order number names one supplier and one number. With another of either
+    // it may no longer be true, and the save asks again when it is.
+    function dropSameNumber() {
+        var warning = form.querySelector('[data-cl-same-number]');
+        if (warning) {
+            warning.remove();
+        }
+    }
+
+    form.querySelector('#externalDeliveryId').addEventListener('input', dropSameNumber);
+
     function supplierChanged() {
+        dropSameNumber();
         // the note that the page suggested the supplier is no longer true of one the operator chose
         var help = form.querySelector('[data-cl-supplier-help]');
         help.textContent = help.getAttribute('data-help');

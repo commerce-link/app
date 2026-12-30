@@ -18,6 +18,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+import pl.commercelink.inventory.deliveries.Delivery;
 import pl.commercelink.inventory.deliveries.DeliveryTaxResolver;
 import pl.commercelink.inventory.deliveries.InvoiceDeliveryLine;
 import pl.commercelink.inventory.deliveries.InvoiceDeliveryRequest;
@@ -35,6 +36,7 @@ import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.stores.Store;
 import pl.commercelink.stores.StoresRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -274,6 +276,75 @@ class DeliveryFromInvoiceControllerTest {
     }
 
     @Test
+    void panelWarnsAboutADeliveryWithTheSameOrderNumber() {
+        // given
+        Delivery existing = sameNumberDelivery();
+        when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenReturn(Optional.of(invoice()));
+        when(invoiceDeliveries.suggestedSupplier(eq(STORE), any())).thenReturn(Optional.of("Acme"));
+        when(invoiceDeliveries.deliveryWithOrderNumber(STORE, "Acme", "ZAM/7")).thenReturn(Optional.of(existing));
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        // when
+        controller.lines("inv-9", model, new RedirectAttributesModelMap(), PL);
+
+        // then
+        assertThat(((InvoiceDeliveryPage) model.get("page")).sameNumber()).isEqualTo(new InvoiceDeliveryPage.SameNumber(
+                existing.getDeliveryId(), existing.getShortenedDeliveryId(), "20.12.2026",
+                "/dashboard/deliveries/details?deliveryId=" + existing.getDeliveryId()));
+    }
+
+    @Test
+    void panelWithoutASupplierDoesNotLookForTheOrderNumber() {
+        // given
+        when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenReturn(Optional.of(invoice()));
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        // when
+        controller.lines("inv-9", model, new RedirectAttributesModelMap(), PL);
+
+        // then
+        assertThat(((InvoiceDeliveryPage) model.get("page")).sameNumber()).isNull();
+        verify(invoiceDeliveries, never()).deliveryWithOrderNumber(any(), any(), any());
+    }
+
+    @Test
+    void sameOrderNumberWithoutConfirmationAnswers422AndSavesNothing() {
+        // given
+        when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenReturn(Optional.of(invoice()));
+        when(invoiceDeliveries.deliveryWithOrderNumber(STORE, "Acme", "ZAM/7")).thenReturn(Optional.of(sameNumberDelivery()));
+        InvoiceDeliveryForm form = form(line("PRODUCT", EAN, "MON-1", "3", "410.00"), line("SKIP", null, null, "1", "15.00"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        // when
+        controller.save("inv-9", form, model, new RedirectAttributesModelMap(), response, PL);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(422);
+        assertThat(model.get("errors")).isEqualTo(Map.of("confirmedDeliveryId", "deliveries.fromInvoice.error.sameNumber"));
+        assertThat(((InvoiceDeliveryPage) model.get("page")).sameNumber()).isNotNull();
+        verify(invoiceDeliveries, never()).create(anyString(), any());
+    }
+
+    @Test
+    void confirmedSeparateDeliveryIsCreated() {
+        // given
+        Delivery existing = sameNumberDelivery();
+        when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenReturn(Optional.of(invoice()));
+        when(invoiceDeliveries.deliveryWithOrderNumber(STORE, "Acme", "ZAM/7")).thenReturn(Optional.of(existing));
+        when(invoiceDeliveries.create(eq(STORE), any())).thenReturn("delivery-2");
+        InvoiceDeliveryForm form = form(line("PRODUCT", EAN, "MON-1", "3", "410.00"), line("SKIP", null, null, "1", "15.00"));
+        form.setConfirmedDeliveryId(existing.getDeliveryId());
+
+        // when
+        String view = controller.save("inv-9", form, new ExtendedModelMap(), new RedirectAttributesModelMap(),
+                new MockHttpServletResponse(), PL);
+
+        // then
+        assertThat(view).isEqualTo("redirect:/dashboard/deliveries/details?deliveryId=delivery-2");
+    }
+
+    @Test
     void foreignInvoiceShowsItsCurrencyOnThePanel() {
         // given
         when(invoiceDeliveries.findInvoice(STORE, "inv-9")).thenReturn(Optional.of(invoice("EUR")));
@@ -375,6 +446,12 @@ class DeliveryFromInvoiceControllerTest {
 
         // then
         assertThat(hints).isEqualTo(new SupplierHints(Map.of(), "1.23"));
+    }
+
+    private static Delivery sameNumberDelivery() {
+        Delivery delivery = new Delivery(STORE, "ZAM/7", "Acme");
+        delivery.setOrderedAt(LocalDateTime.of(2026, 12, 20, 9, 30));
+        return delivery;
     }
 
     private static Invoice invoice() {
