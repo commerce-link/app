@@ -29,63 +29,65 @@
                 <div th:replace="~{orders/parts :: notice}"></div>
                 <div th:replace="~{fragments/settings-form :: errorSummaryTextTitled('start-errors', ${errors}, 'deliveries.fromInvoice.start.errors')}"></div>
 
-                <form method="get" th:action="@{/dashboard/deliveries/from-invoice}" class="cl-card" novalidate
-                      aria-labelledby="find-title">
-                    <div class="cl-card-head"><h2 class="cl-card-title" id="find-title" th:text="#{deliveries.fromInvoice.start.card}"></h2></div>
-                    <div class="cl-card-inset">
-                        <div class="cl-form-grid">
-                            <div class="cl-span-6 cl-field">
-                                <span class="cl-label" id="by-title" th:text="#{deliveries.fromInvoice.start.by}"></span>
-                                <div class="cl-choice-group is-row" role="radiogroup" aria-labelledby="by-title">
-                                    <label class="cl-choice">
-                                        <input type="radio" name="by" value="number" th:checked="${page.by() == 'number'}">
-                                        <span class="cl-choice-text">
-                                            <span class="cl-choice-title" th:text="#{deliveries.fromInvoice.start.by.number}"></span>
-                                            <span class="cl-choice-description" th:text="#{deliveries.fromInvoice.start.by.number.help}"></span>
-                                        </span>
-                                    </label>
-                                    <label class="cl-choice">
-                                        <input type="radio" name="by" value="id" th:checked="${page.by() == 'id'}">
-                                        <span class="cl-choice-text">
-                                            <span class="cl-choice-title" th:text="#{deliveries.fromInvoice.start.by.id}"></span>
-                                            <span class="cl-choice-description" th:text="#{deliveries.fromInvoice.start.by.id.help}"></span>
-                                        </span>
-                                    </label>
+                <div class="cl-stack is-wide">
+                    <form method="get" th:action="@{/dashboard/deliveries/from-invoice}" class="cl-card" novalidate
+                          aria-labelledby="find-title">
+                        <div class="cl-card-head"><h2 class="cl-card-title" id="find-title" th:text="#{deliveries.fromInvoice.start.card}"></h2></div>
+                        <div class="cl-card-inset">
+                            <div class="cl-form-grid">
+                                <div class="cl-span-6 cl-field">
+                                    <span class="cl-label" id="by-title" th:text="#{deliveries.fromInvoice.start.by}"></span>
+                                    <div class="cl-choice-group is-row" role="radiogroup" aria-labelledby="by-title">
+                                        <label class="cl-choice">
+                                            <input type="radio" name="by" value="number" th:checked="${page.by() == 'number'}">
+                                            <span class="cl-choice-text">
+                                                <span class="cl-choice-title" th:text="#{deliveries.fromInvoice.start.by.number}"></span>
+                                                <span class="cl-choice-description" th:text="#{deliveries.fromInvoice.start.by.number.help}"></span>
+                                            </span>
+                                        </label>
+                                        <label class="cl-choice">
+                                            <input type="radio" name="by" value="id" th:checked="${page.by() == 'id'}">
+                                            <span class="cl-choice-text">
+                                                <span class="cl-choice-title" th:text="#{deliveries.fromInvoice.start.by.id}"></span>
+                                                <span class="cl-choice-description" th:text="#{deliveries.fromInvoice.start.by.id.help}"></span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="cl-span-3 cl-field" th:with="invalid=${errors.containsKey('ref')}">
+                                    <label class="cl-label" for="ref" th:text="#{deliveries.fromInvoice.start.ref}"></label>
+                                    <input class="cl-input" id="ref" name="ref" type="text" autocomplete="off" required
+                                           th:value="${page.ref()}" th:classappend="${invalid} ? 'is-invalid'"
+                                           th:attr="aria-invalid=${invalid} ? 'true' : null, aria-describedby=${invalid} ? 'ref-error' : null"/>
+                                    <p th:if="${invalid}" class="cl-field-error" id="ref-error">
+                                        <i class="fas fa-exclamation-circle" aria-hidden="true"></i> <span th:text="${errors.get('ref')}"></span></p>
                                 </div>
                             </div>
-                            <div class="cl-span-3 cl-field" th:with="invalid=${errors.containsKey('ref')}">
-                                <label class="cl-label" for="ref" th:text="#{deliveries.fromInvoice.start.ref}"></label>
-                                <input class="cl-input" id="ref" name="ref" type="text" autocomplete="off" required
-                                       th:value="${page.ref()}" th:classappend="${invalid} ? 'is-invalid'"
-                                       th:attr="aria-invalid=${invalid} ? 'true' : null, aria-describedby=${invalid} ? 'ref-error' : null"/>
-                                <p th:if="${invalid}" class="cl-field-error" id="ref-error">
-                                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i> <span th:text="${errors.get('ref')}"></span></p>
-                            </div>
                         </div>
-                    </div>
-                    <div class="cl-card-footer">
-                        <button type="submit" class="cl-button is-primary" th:text="#{deliveries.fromInvoice.start.find}"></button>
-                        <a class="cl-button" th:href="@{/dashboard/deliveries/preview}" th:text="#{general.cancel}"></a>
-                    </div>
-                </form>
+                        <div class="cl-card-footer">
+                            <button type="submit" class="cl-button is-primary" th:text="#{deliveries.fromInvoice.start.find}"></button>
+                            <a class="cl-button" th:href="@{/dashboard/deliveries/preview}" th:text="#{general.cancel}"></a>
+                        </div>
+                    </form>
 
-                <section th:if="${!page.candidates().isEmpty()}" class="cl-card" aria-labelledby="candidates-title">
-                    <div class="cl-card-head"><h2 class="cl-card-title" id="candidates-title" th:text="#{deliveries.fromInvoice.start.candidates}"></h2></div>
-                    <p class="cl-card-desc" th:text="#{deliveries.fromInvoice.start.candidates.desc}"></p>
-                    <ul class="cl-list">
-                        <li class="cl-list-item" th:each="candidate : ${page.candidates()}">
-                            <div>
-                                <p class="cl-list-title" th:text="${candidate.number()}"></p>
-                                <p class="cl-list-desc"><span th:if="${candidate.seller() != null}" th:text="${candidate.seller()}"></span><th:block
-                                        th:if="${candidate.seller() != null and candidate.gross() != null}"> · </th:block><span
-                                        th:if="${candidate.gross() != null}" th:text="#{deliveries.fromInvoice.start.candidates.gross(${candidate.gross()})}"></span></p>
-                            </div>
-                            <div class="cl-list-actions">
-                                <a class="cl-link-button" th:href="@{/dashboard/deliveries/from-invoice/lines(invoiceId=${candidate.invoiceId()})}" th:text="#{deliveries.fromInvoice.start.candidates.pick}"></a>
-                            </div>
-                        </li>
-                    </ul>
-                </section>
+                    <section th:if="${!page.candidates().isEmpty()}" class="cl-card" aria-labelledby="candidates-title">
+                        <div class="cl-card-head"><h2 class="cl-card-title" id="candidates-title" th:text="#{deliveries.fromInvoice.start.candidates}"></h2></div>
+                        <p class="cl-card-desc" th:text="#{deliveries.fromInvoice.start.candidates.desc}"></p>
+                        <ul class="cl-list">
+                            <li class="cl-list-item" th:each="candidate : ${page.candidates()}">
+                                <div>
+                                    <p class="cl-list-title" th:text="${candidate.number()}"></p>
+                                    <p class="cl-list-desc"><span th:if="${candidate.seller() != null}" th:text="${candidate.seller()}"></span><th:block
+                                            th:if="${candidate.seller() != null and candidate.gross() != null}"> · </th:block><span
+                                            th:if="${candidate.gross() != null}" th:text="#{deliveries.fromInvoice.start.candidates.gross(${candidate.gross()})}"></span></p>
+                                </div>
+                                <div class="cl-list-actions">
+                                    <a class="cl-link-button" th:href="@{/dashboard/deliveries/from-invoice/lines(invoiceId=${candidate.invoiceId()})}" th:text="#{deliveries.fromInvoice.start.candidates.pick}"></a>
+                                </div>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
             </th:block>
         </div>
     </section>
