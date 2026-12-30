@@ -71,9 +71,6 @@ public class Delivery {
     private String orderErrorMessage;
     @DynamoDBAttribute(attributeName = "purchaseRef")
     private String purchaseRef;
-    // the pro-forma in the invoicing system this delivery was created from; one invoice gives one delivery
-    @DynamoDBAttribute(attributeName = "sourceInvoiceId")
-    private String sourceInvoiceId;
     @DynamoDBAttribute(attributeName = "deliveryAddress")
     private String deliveryAddress;
     @DynamoDBAttribute(attributeName = "deliveryAddressId")
@@ -513,14 +510,6 @@ public class Delivery {
         this.purchaseRef = purchaseRef;
     }
 
-    public String getSourceInvoiceId() {
-        return sourceInvoiceId;
-    }
-
-    public void setSourceInvoiceId(String sourceInvoiceId) {
-        this.sourceInvoiceId = sourceInvoiceId;
-    }
-
     public String getDeliveryAddress() {
         return deliveryAddress;
     }
@@ -789,9 +778,6 @@ public class Delivery {
 
     public void removeDocument(Document document) {
         this.documents.remove(document);
-        if (document.getType() == DocumentType.Proforma && document.hasId(sourceInvoiceId)) {
-            this.sourceInvoiceId = null;
-        }
 
         this.invoiced = hasDocumentOfType(DocumentType.InvoiceVat);
         if (document.getType() == DocumentType.InvoiceVat) {

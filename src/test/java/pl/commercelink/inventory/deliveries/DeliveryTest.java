@@ -330,20 +330,4 @@ class DeliveryTest {
         assertThat(delivery.isInvoiced()).isFalse();
         assertThat(delivery.hasDocumentsFixingItems()).isFalse();
     }
-
-    @Test
-    void unlinkedProformaFreesItsInvoiceForAnotherDelivery() {
-        // given
-        Delivery delivery = new Delivery("store-1", "ZAM/7", "Acme");
-        Document proforma = new Document("inv-9", "PRO/9/2026", null,
-                DocumentType.Proforma);
-        delivery.addDocument(proforma);
-        delivery.setSourceInvoiceId("inv-9");
-
-        // when
-        delivery.removeDocument(proforma);
-
-        // then
-        assertThat(delivery.getSourceInvoiceId()).isNull();
-    }
 }

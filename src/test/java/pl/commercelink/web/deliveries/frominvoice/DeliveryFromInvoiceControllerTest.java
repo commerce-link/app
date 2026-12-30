@@ -93,7 +93,7 @@ class DeliveryFromInvoiceControllerTest {
         security.when(CustomSecurityContext::getStoreId).thenReturn(STORE);
         when(storesRepository.findById(STORE)).thenReturn(store);
         when(invoiceDeliveries.isAvailable(STORE)).thenReturn(true);
-        when(invoiceDeliveries.deliveryCreatedFrom(anyString(), anyString())).thenReturn(Optional.empty());
+        when(invoiceDeliveries.deliveryHolding(anyString(), anyString())).thenReturn(Optional.empty());
         when(invoiceDeliveries.waitingForOrders(anyString(), anyString())).thenReturn(Map.of());
         when(invoiceDeliveries.suggestedSupplier(anyString(), any())).thenReturn(Optional.empty());
         when(supplierChoice.resolve(eq(store), any(), any()))
@@ -231,7 +231,7 @@ class DeliveryFromInvoiceControllerTest {
     @Test
     void invoiceAlreadyTurnedIntoADeliveryOpensThatDelivery() {
         // given
-        when(invoiceDeliveries.deliveryCreatedFrom(STORE, "inv-9")).thenReturn(Optional.of("delivery-1"));
+        when(invoiceDeliveries.deliveryHolding(STORE, "inv-9")).thenReturn(Optional.of("delivery-1"));
         InvoiceDeliveryForm form = form(line("PRODUCT", EAN, "MON-1", "3", "410.00"), line("SKIP", null, null, "1", "15.00"));
 
         // when
@@ -241,6 +241,21 @@ class DeliveryFromInvoiceControllerTest {
         // then
         assertThat(view).isEqualTo("redirect:/dashboard/deliveries/details?deliveryId=delivery-1");
         verify(invoiceDeliveries, never()).create(anyString(), any());
+    }
+
+    @Test
+    void panelOfAnInvoiceLinkedToAnotherDeliveryOpensThatDelivery() {
+        // given
+        when(invoiceDeliveries.deliveryHolding(STORE, "inv-9")).thenReturn(Optional.of("delivery-1"));
+        RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+
+        // when
+        String view = controller.lines("inv-9", new ExtendedModelMap(), flash, PL);
+
+        // then
+        assertThat(view).isEqualTo("redirect:/dashboard/deliveries/details?deliveryId=delivery-1");
+        assertThat(flash.getFlashAttributes().toString()).contains("deliveries.fromInvoice.alreadyCreated");
+        verify(invoiceDeliveries, never()).findInvoice(anyString(), anyString());
     }
 
     @Test

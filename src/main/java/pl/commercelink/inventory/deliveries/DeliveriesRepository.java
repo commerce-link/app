@@ -78,21 +78,23 @@ public class  DeliveriesRepository extends DynamoDbRepository<Delivery> {
                 .findFirst();
     }
 
-    public Optional<Delivery> findBySourceInvoiceId(String storeId, String sourceInvoiceId) {
+    /**
+     * The delivery that already holds this invoice, as a document of any type. Documents are a list of maps, which a
+     * filter expression cannot search by a field, so they are matched here. The delivery is partial - the keys and the
+     * documents only - and must never be saved back.
+     */
+    public Optional<Delivery> findByInvoiceId(String storeId, String invoiceId) {
         Delivery deliveryKey = new Delivery();
         deliveryKey.setStoreId(storeId);
 
-        Map<String, AttributeValue> expressionAttributeValues = new HashMap<>();
-        expressionAttributeValues.put(":sourceInvoiceId", new AttributeValue().withS(sourceInvoiceId));
-
         DynamoDBQueryExpression<Delivery> queryExpression = new DynamoDBQueryExpression<Delivery>()
                 .withHashKeyValues(deliveryKey)
-                .withFilterExpression("sourceInvoiceId = :sourceInvoiceId")
-                .withExpressionAttributeValues(expressionAttributeValues)
+                .withProjectionExpression("storeId, deliveryId, documents")
                 .withConsistentRead(true);
 
         return dynamoDBMapper.query(Delivery.class, queryExpression)
                 .stream()
+                .filter(delivery -> delivery.getDocuments().stream().anyMatch(document -> document.hasId(invoiceId)))
                 .findFirst();
     }
 

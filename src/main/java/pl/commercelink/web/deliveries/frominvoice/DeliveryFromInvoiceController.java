@@ -217,12 +217,12 @@ public class DeliveryFromInvoiceController {
     private record Opened(String redirect, Invoice invoice) {
     }
 
-    /** The invoice of the address, or where to go instead (no invoicing system, gone, already used). */
+    /** The invoice of the address, or where to go instead (no invoicing system, gone, already on a delivery). */
     private Opened open(String storeId, String invoiceId, RedirectAttributes flash, Locale locale) {
         if (!invoiceDeliveries.isAvailable(storeId)) {
             return new Opened("redirect:" + START, null);
         }
-        Optional<String> existing = invoiceDeliveries.deliveryCreatedFrom(storeId, invoiceId);
+        Optional<String> existing = invoiceDeliveries.deliveryHolding(storeId, invoiceId);
         if (existing.isPresent()) {
             OrderFlash.warning(flash, message(P + "alreadyCreated", locale));
             return new Opened("redirect:" + detailsHref(existing.get()), null);

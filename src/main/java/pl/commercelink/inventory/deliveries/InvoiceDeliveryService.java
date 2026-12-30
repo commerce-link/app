@@ -118,9 +118,12 @@ public class InvoiceDeliveryService {
         }
     }
 
-    /** The delivery already created from this invoice, so a repeated save opens it instead of making a second one. */
-    public Optional<String> deliveryCreatedFrom(String storeId, String invoiceId) {
-        return deliveriesRepository.findBySourceInvoiceId(storeId, invoiceId).map(Delivery::getDeliveryId);
+    /**
+     * The delivery this invoice already belongs to, created from it or linked by hand: it is opened instead of making
+     * a second one for the same goods.
+     */
+    public Optional<String> deliveryHolding(String storeId, String invoiceId) {
+        return deliveriesRepository.findByInvoiceId(storeId, invoiceId).map(Delivery::getDeliveryId);
     }
 
     /** Pieces waiting for orders in allocation at the supplier, by unified EAN: what a line of that product covers first. */
@@ -150,10 +153,8 @@ public class InvoiceDeliveryService {
         Invoice invoice = request.invoice();
         // A pro-forma, never a VAT invoice: a VAT invoice marks the delivery invoiced, and the real invoice, which
         // comes after the goods, would then never be looked for.
-        return deliveryCreationService.run(storeId, form, delivery -> {
-            delivery.addDocument(new Document(invoice.id(), invoice.number(), invoice.viewUrl(), DocumentType.Proforma));
-            delivery.setSourceInvoiceId(invoice.id());
-        });
+        return deliveryCreationService.run(storeId, form, delivery -> delivery.addDocument(
+                new Document(invoice.id(), invoice.number(), invoice.viewUrl(), DocumentType.Proforma)));
     }
 
     private List<DeliveryItem> waitingAt(String storeId, String provider) {

@@ -116,7 +116,6 @@ class InvoiceDeliveryServiceTest {
             assertThat(document.getNumber()).isEqualTo("PRO/9/2026");
         });
         assertThat(delivery.isInvoiced()).isFalse();
-        assertThat(delivery.getSourceInvoiceId()).isEqualTo("inv-9");
     }
 
     @Test

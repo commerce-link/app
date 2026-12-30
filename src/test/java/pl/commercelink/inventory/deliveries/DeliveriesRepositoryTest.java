@@ -11,8 +11,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import pl.commercelink.documents.Document;
+import pl.commercelink.documents.DocumentType;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,5 +70,39 @@ class DeliveriesRepositoryTest {
         assertThat(expression.getExpressionAttributeNames()).containsEntry("#st", "state");
         assertThat(expression.getExpressionAttributeValues().get(":pending").getS()).isEqualTo("PENDING");
         assertThat(expression.getExpressionAttributeValues().get(":dropship").getS()).isEqualTo("DROPSHIP");
+    }
+
+    @Test
+    void deliveryHoldingTheInvoiceIsFoundWhateverTheDocumentType() {
+        // given
+        Delivery other = new Delivery("store-1", "ZK/1", "Acme");
+        Delivery invoiced = new Delivery("store-1", "ZK/2", "Acme");
+        invoiced.addDocument(new Document("inv-9", "FV 9", "https://invoices.example/9", DocumentType.InvoiceVat));
+        when(dynamoDBMapper.query(eq(Delivery.class), any(DynamoDBQueryExpression.class))).thenReturn(paginatedQueryList);
+        when(paginatedQueryList.stream()).thenReturn(Stream.of(other, invoiced));
+
+        // when
+        Optional<Delivery> found = deliveriesRepository.findByInvoiceId("store-1", "inv-9");
+
+        // then
+        assertThat(found).containsSame(invoiced);
+        ArgumentCaptor<DynamoDBQueryExpression<Delivery>> captured = ArgumentCaptor.forClass(DynamoDBQueryExpression.class);
+        verify(dynamoDBMapper).query(eq(Delivery.class), captured.capture());
+        assertThat(captured.getValue().getProjectionExpression()).isEqualTo("storeId, deliveryId, documents");
+        assertThat(captured.getValue().isConsistentRead()).isTrue();
+    }
+
+    @Test
+    void invoiceUnlinkedFromItsDeliveryIsFree() {
+        // given
+        Delivery delivery = new Delivery("store-1", "ZK/1", "Acme");
+        Document proforma = new Document("inv-9", "PRO/9/2026", null, DocumentType.Proforma);
+        delivery.addDocument(proforma);
+        delivery.removeDocument(proforma);
+        when(dynamoDBMapper.query(eq(Delivery.class), any(DynamoDBQueryExpression.class))).thenReturn(paginatedQueryList);
+        when(paginatedQueryList.stream()).thenReturn(Stream.of(delivery));
+
+        // when / then
+        assertThat(deliveriesRepository.findByInvoiceId("store-1", "inv-9")).isEmpty();
     }
 }
