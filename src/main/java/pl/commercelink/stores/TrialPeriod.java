@@ -30,19 +30,28 @@ public class TrialPeriod {
     }
 
     @DynamoDBIgnore
+    public Optional<Instant> startedAtInstant() {
+        return parse(startedAt);
+    }
+
+    @DynamoDBIgnore
     public Optional<Instant> expiresAtInstant() {
-        if (expiresAt == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Instant.parse(expiresAt));
-        } catch (DateTimeException e) {
-            return Optional.empty();
-        }
+        return parse(expiresAt);
     }
 
     @DynamoDBIgnore
     public boolean isExpired(Instant now) {
         return expiresAtInstant().map(end -> end.isBefore(now)).orElse(false);
+    }
+
+    private static Optional<Instant> parse(String instant) {
+        if (instant == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Instant.parse(instant));
+        } catch (DateTimeException e) {
+            return Optional.empty();
+        }
     }
 }

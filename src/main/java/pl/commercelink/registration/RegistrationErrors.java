@@ -26,6 +26,7 @@ final class RegistrationErrors {
             "registration.error.store-name-required", "storeName",
             "registration.error.invalid-store-name", "storeName",
             "registration.error.terms-consent-required", "termsConsent",
+            "trial.error.terms-consent-required", "termsConsent",
             "registration.error.weak-password", "password",
             "registration.error.invalid-code", "code");
 

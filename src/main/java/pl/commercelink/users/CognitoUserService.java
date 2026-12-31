@@ -16,12 +16,15 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.DeliveryMed
 import software.amazon.awssdk.services.cognitoidentityprovider.model.MessageActionType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.UserNotFoundException;
 
+import java.util.Optional;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CognitoUserService {
 
     private static final String STORE_ID_ATTRIBUTE = "custom:storeId";
+    private static final String EMAIL_VERIFIED_ATTRIBUTE = "email_verified";
 
     private final CognitoIdentityProviderClient cognitoClient;
 
@@ -67,6 +70,22 @@ public class CognitoUserService {
      * loser rolls its own store back while the account belongs to the winner's store, which must keep it.
      */
     public void deleteStoreOwner(String email, String storeId) {
+        if (findStoreOwner(email, storeId).isPresent()) {
+            deleteUser(email);
+        }
+    }
+
+    /** Like {@link #deleteStoreOwner}, but an account without the attribute counts as confirmed and stays. */
+    public void deleteUnconfirmedStoreOwner(String email, String storeId) {
+        boolean unconfirmed = findStoreOwner(email, storeId)
+                .filter(owner -> hasAttribute(owner, EMAIL_VERIFIED_ATTRIBUTE, "false"))
+                .isPresent();
+        if (unconfirmed) {
+            deleteUser(email);
+        }
+    }
+
+    private Optional<AdminGetUserResponse> findStoreOwner(String email, String storeId) {
         AdminGetUserResponse user;
         try {
             user = cognitoClient.adminGetUser(AdminGetUserRequest.builder()
@@ -74,15 +93,18 @@ public class CognitoUserService {
                     .username(email)
                     .build());
         } catch (UserNotFoundException e) {
-            return;
+            return Optional.empty();
         }
-        boolean ownsStore = user.userAttributes().stream()
-                .anyMatch(attribute -> STORE_ID_ATTRIBUTE.equals(attribute.name()) && storeId.equals(attribute.value()));
-        if (ownsStore) {
-            deleteUser(email);
-        } else {
+        if (!hasAttribute(user, STORE_ID_ATTRIBUTE, storeId)) {
             log.warn("The owner account of store {} belongs to another store, keeping it", storeId);
+            return Optional.empty();
         }
+        return Optional.of(user);
+    }
+
+    private static boolean hasAttribute(AdminGetUserResponse user, String name, String value) {
+        return user.userAttributes().stream()
+                .anyMatch(attribute -> name.equals(attribute.name()) && value.equals(attribute.value()));
     }
 
     private AdminCreateUserRequest.Builder createUserRequest(String email, String storeId, boolean emailVerified) {
@@ -92,7 +114,7 @@ public class CognitoUserService {
                 .desiredDeliveryMediums(DeliveryMediumType.EMAIL)
                 .userAttributes(
                         AttributeType.builder().name("email").value(email).build(),
-                        AttributeType.builder().name("email_verified").value(String.valueOf(emailVerified)).build(),
+                        AttributeType.builder().name(EMAIL_VERIFIED_ATTRIBUTE).value(String.valueOf(emailVerified)).build(),
                         AttributeType.builder().name("name").value(email).build(),
                         AttributeType.builder().name("custom:role").value(UserRole.ADMIN.name()).build(),
                         AttributeType.builder().name(STORE_ID_ATTRIBUTE).value(storeId).build());

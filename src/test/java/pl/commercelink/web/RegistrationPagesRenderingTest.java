@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RegistrationPagesRenderingTest {
 
     private static final List<String> TEMPLATES = List.of("register", "register-password", "register-verify-email",
-            "register-success", "logout-success", "signup-layout", "auth-layout", "fragments/signup");
+            "register-success", "logout-success", "signup-layout", "auth-layout", "fragments/signup", "trial-start");
 
     private static Map<String, Object> registerModel(boolean demoMode) {
         Map<String, Object> model = new HashMap<>();
@@ -29,6 +29,20 @@ class RegistrationPagesRenderingTest {
         model.put("termsConsent", false);
         model.put("fieldErrors", new HashMap<String, String>());
         model.put("autofocus", "email");
+        return model;
+    }
+
+    private static Map<String, Object> trialStartModel(boolean storeAdmin, boolean canStart) {
+        Map<String, Object> model = new HashMap<>();
+        model.put("storeAdmin", storeAdmin);
+        model.put("canStart", canStart);
+        model.put("trialDays", 14);
+        model.put("trialRetentionDays", 14);
+        model.put("storeNameMaxLength", 60);
+        model.put("termsUrl", "https://example.com/regulamin");
+        model.put("contactEmail", "kontakt@example.com");
+        model.put("fieldErrors", new HashMap<String, String>());
+        model.put("autofocus", "storeName");
         return model;
     }
 
@@ -200,6 +214,86 @@ class RegistrationPagesRenderingTest {
                 .contains("aplikację uwierzytelniającą").contains("href=\"/login\"").doesNotContain("??");
         assertThat(logout).contains("<body class=\"cl-auth\">").contains("<html lang=\"pl\"")
                 .contains("href=\"/oauth2/authorization/cognito\"").doesNotContain("??");
+    }
+
+    @Test
+    void trialStartAsksForTheStoreNameAndTheTerms() {
+        // when
+        String html = render("trial-start", trialStartModel(true, true));
+
+        // then
+        assertThat(html).contains("<body class=\"cl-auth\">")
+                .contains("<title>Rozpocznij 14 dni CommerceLink · CommerceLink</title>")
+                .contains("Rozpocznij 14 dni CommerceLink").contains("action=\"/dashboard/trial\"")
+                .contains("name=\"storeName\"").contains("name=\"termsConsent\"")
+                .contains("href=\"https://example.com/regulamin\"").contains("Rozpocznij okres próbny")
+                .contains("Po okresie próbnym panel przez 14 dni działa tylko do podglądu")
+                .contains("action=\"/logout\"").contains("Wyloguj")
+                .doesNotContain("Nie masz sklepu").doesNotContain("cl-alert is-bad").doesNotContain("??");
+        assertThat(html).containsPattern(Pattern.compile("id=\"storeName\"[^>]*maxlength=\"60\""));
+        assertThat(html).containsPattern(Pattern.compile("id=\"storeName\"[^>]*autofocus"));
+    }
+
+    @Test
+    void refusedTrialStartKeepsWhatWasTypedAndSaysWhy() {
+        // given
+        Map<String, Object> model = trialStartModel(true, true);
+        model.put("storeName", "Mój sklep");
+        model.put("fieldErrors", Map.of("termsConsent", "trial.error.terms-consent-required"));
+        model.put("autofocus", "termsConsent");
+
+        // when
+        String html = render("trial-start", model);
+
+        // then
+        assertThat(html).contains("value=\"Mój sklep\"").contains("Zaakceptuj regulamin serwisu, aby rozpocząć okres próbny.")
+                .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*autofocus"))
+                .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*aria-invalid=\"true\""))
+                .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*aria-describedby=\"termsConsent-error\""));
+
+        // when
+        model.put("fieldErrors", Map.of());
+        model.put("termsConsent", true);
+        model.put("errorMessage", "Spróbuj ponownie za chwilę.");
+        String afterFailure = render("trial-start", model);
+
+        // then
+        assertThat(afterFailure).contains("cl-alert is-bad").contains("Spróbuj ponownie za chwilę.")
+                .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*checked"));
+    }
+
+    @Test
+    void userWithoutAStoreIsToldToAskTheAdministrator() {
+        // when
+        String html = render("trial-start", trialStartModel(false, false));
+
+        // then
+        assertThat(html).contains("Nie masz sklepu w\u00a0CommerceLink").contains("Zgłoś się do administratora sklepu")
+                .contains("action=\"/logout\"")
+                .doesNotContain("action=\"/dashboard/trial\"").doesNotContain("Rozpocznij")
+                .doesNotContain("mailto:").doesNotContain("??");
+    }
+
+    @Test
+    void adminWhoCannotStartIsGivenTheContact() {
+        // given
+        Map<String, Object> model = trialStartModel(true, false);
+
+        // when
+        String html = render("trial-start", model);
+
+        // then
+        assertThat(html).contains("Aby założyć sklep, napisz do nas:").contains("href=\"mailto:kontakt@example.com\"")
+                .doesNotContain("action=\"/dashboard/trial\"").doesNotContain("Zgłoś się do administratora")
+                .doesNotContain("??");
+
+        // when
+        model.put("contactEmail", null);
+        String withoutContact = render("trial-start", model);
+
+        // then
+        assertThat(withoutContact).contains("Na tym koncie nie można teraz założyć sklepu.")
+                .doesNotContain("mailto:").doesNotContain("napisz do nas").doesNotContain("??");
     }
 
     @Test

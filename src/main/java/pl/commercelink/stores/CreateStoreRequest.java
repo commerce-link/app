@@ -12,7 +12,12 @@ public record CreateStoreRequest(String storeId, String name, String apiKey, Dem
     }
 
     public static CreateStoreRequest registered(String name, TrialPeriod trial) {
-        return new CreateStoreRequest(null, name, null, null, trial, null, trial.getOwnerEmail());
+        return registered(null, name, trial);
+    }
+
+    /** storeId is the number the owner's account already has (null: generate one). */
+    public static CreateStoreRequest registered(String storeId, String name, TrialPeriod trial) {
+        return new CreateStoreRequest(storeId, name, null, null, trial, null, trial.getOwnerEmail());
     }
 
     public static CreateStoreRequest seeded(String name, DemoStoreMetadata demoMetadata, StoreSeeder seeder) {

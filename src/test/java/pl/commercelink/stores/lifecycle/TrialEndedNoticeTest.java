@@ -60,6 +60,7 @@ class TrialEndedNoticeTest {
         assertThat(request.content().simple().subject().data()).isEqualTo("Okres próbny w CommerceLink zakończył się");
         String body = request.content().simple().body().text().data();
         assertThat(body).contains("okres próbny sklepu Mój sklep w CommerceLink zakończył się 12.10.2026");
+        assertThat(body).contains("Sklep został dezaktywowany").doesNotContain("Konto zostało");
         assertThat(body).contains("Dane sklepu zostaną trwale usunięte 26.10.2026.");
         assertThat(body).contains("napisz do nas: kontakt@commercelink.pl");
         assertThat(body).endsWith("Zespół CommerceLink");

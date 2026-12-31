@@ -3,6 +3,9 @@ package pl.commercelink.stores;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -46,6 +49,7 @@ import pl.commercelink.shipping.ShipmentTracking;
 import pl.commercelink.shipping.ShippingProviderFactory;
 import pl.commercelink.users.CognitoUserService;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -310,6 +314,39 @@ class StoreDeletionServiceTest {
     }
 
     @Test
+    void endOfTheTrialDeletesTheStoreAndOnlyAnUnconfirmedAccount() {
+        // given
+        Store store = trialStore();
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        stubEmptyCascade();
+
+        // when
+        boolean deleted = service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
+
+        // then
+        assertTrue(deleted);
+        verify(cognitoUserService).deleteUnconfirmedStoreOwner("owner@example.com", STORE_ID);
+        verifyNoMoreInteractions(cognitoUserService);
+        verify(storesRepository).delete(store);
+    }
+
+    @Test
+    void endOfTheTrialKeepsStoreRecordWhenUnconfirmedOwnerDeletionFails() {
+        // given
+        Store store = trialStore();
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        doThrow(new RuntimeException("cognito down")).when(cognitoUserService).deleteUnconfirmedStoreOwner(any(), any());
+        stubEmptyCascade();
+
+        // when
+        boolean deleted = service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
+
+        // then
+        assertFalse(deleted);
+        verify(storesRepository, never()).delete(any(Store.class));
+    }
+
+    @Test
     void keepsTrialStoreRecordWhenOwnerDeletionFails() {
         // given
         Store store = trialStore();
@@ -519,20 +556,70 @@ class StoreDeletionServiceTest {
     }
 
     @Test
-    void deletesScheduleExecutionCountsOfTrialStore() {
+    void endOfTheTrialDeletesOnlyTheCountsDatedAfterItsStartDay() {
         // given
         Store store = trialStore();
         when(storesRepository.findById(STORE_ID)).thenReturn(store);
         stubEmptyCascade();
-        DailyScheduleExecutionCount count = new DailyScheduleExecutionCount();
-        when(wipeRepository.findScheduleExecutionCounts(STORE_ID)).thenReturn(List.of(count));
+        DailyScheduleExecutionCount paidBefore = countOn("2026-09-27");
+        DailyScheduleExecutionCount onTheStartDay = countOn("2026-09-28");
+        DailyScheduleExecutionCount duringTheTrial = countOn("2026-09-29");
+        when(wipeRepository.findScheduleExecutionCounts(STORE_ID))
+                .thenReturn(List.of(paidBefore, onTheStartDay, duringTheTrial));
+
+        // when
+        boolean deleted = service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
+
+        // then
+        assertTrue(deleted);
+        verify(wipeRepository).deleteAll(List.of(duringTheTrial));
+        verify(storesRepository).delete(store);
+    }
+
+    @Test
+    void trialStartedCloseToMidnightUtcStartsOnThePolishDay() {
+        // given
+        Store store = trialStore();
+        store.getTrial().setStartedAt("2026-09-28T22:30:00Z");
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        stubEmptyCascade();
+        DailyScheduleExecutionCount onThePolishStartDay = countOn("2026-09-29");
+        DailyScheduleExecutionCount duringTheTrial = countOn("2026-09-30");
+        when(wipeRepository.findScheduleExecutionCounts(STORE_ID))
+                .thenReturn(List.of(onThePolishStartDay, duringTheTrial));
 
         // when
         service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
 
         // then
-        verify(wipeRepository).deleteAll(List.of(count));
+        verify(wipeRepository).deleteAll(List.of(duringTheTrial));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "not-a-date")
+    void trialWithoutReadableStartKeepsEveryCount(String startedAt) {
+        // given
+        Store store = trialStore();
+        store.getTrial().setStartedAt(startedAt);
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        stubEmptyCascade();
+        DailyScheduleExecutionCount count = countOn("2026-09-29");
+        lenient().when(wipeRepository.findScheduleExecutionCounts(STORE_ID)).thenReturn(List.of(count));
+
+        // when
+        boolean deleted = service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
+
+        // then
+        assertTrue(deleted);
+        verify(wipeRepository, never()).deleteAll(List.of(count));
         verify(storesRepository).delete(store);
+    }
+
+    private static DailyScheduleExecutionCount countOn(String date) {
+        DailyScheduleExecutionCount count = new DailyScheduleExecutionCount();
+        count.setExecutionDate(LocalDate.parse(date));
+        return count;
     }
 
     @Test

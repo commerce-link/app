@@ -132,6 +132,27 @@ class DashboardReadOnlyInterceptorTest {
     }
 
     @Test
+    void accountWhoseStoreDoesNotExistIsSentToTheTrialStart() throws Exception {
+        // given
+        SecurityContextLogin.logInAs("ADMIN", STORE_ID);
+
+        // when / then
+        mvc.perform(get("/dashboard/orders")).andExpect(redirectedUrl("/dashboard/trial"));
+        mvc.perform(post("/dashboard/store/branding")).andExpect(redirectedUrl("/dashboard/trial"));
+    }
+
+    @Test
+    void storeCreatedAMomentAgoOpensThePanel() throws Exception {
+        // given
+        SecurityContextLogin.logInAs("ADMIN", STORE_ID);
+        when(storesRepository.findById(STORE_ID)).thenReturn(null);
+        when(storesRepository.findByIdConsistently(STORE_ID)).thenReturn(store);
+
+        // when / then
+        mvc.perform(get("/dashboard/orders")).andExpect(status().isOk());
+    }
+
+    @Test
     void activeStoreSavesAndLeavesItsTrialForTheAccountStatus() throws Exception {
         // given
         signedInToTheStore();

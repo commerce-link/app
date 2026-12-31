@@ -366,6 +366,6 @@ class RegistrationControllerTest {
         controller(false).registerPage(model);
 
         // then
-        assertEquals(RegistrationService.STORE_NAME_MAX, model.getAttribute("storeNameMaxLength"));
+        assertEquals(StoreNames.MAX, model.getAttribute("storeNameMaxLength"));
     }
 }

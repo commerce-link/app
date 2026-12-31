@@ -125,6 +125,15 @@ class WebConfigTest {
     }
 
     @Test
+    void trialStartIsOpenWithoutAStoreButStillAsksForAConfirmedEmail() {
+        // given / when / then
+        assertThat(guards(dashboardReadOnlyInterceptor, get("/dashboard/trial"))).isFalse();
+        assertThat(guards(dashboardReadOnlyInterceptor, post("/dashboard/trial"))).isFalse();
+        assertThat(guards(emailVerificationInterceptor, get("/dashboard/trial"))).isTrue();
+        assertThat(guards(emailVerificationInterceptor, post("/dashboard/trial"))).isTrue();
+    }
+
+    @Test
     void readOnlyGateRunsAfterTheEmailCheck() {
         // given
         List<Object> interceptors = registeredInterceptors();

@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.support.RequestContextUtils;
+import pl.commercelink.registration.TrialStartController;
 import pl.commercelink.starter.security.CustomSecurityContext;
 import pl.commercelink.starter.security.UserRole;
 import pl.commercelink.stores.DeactivationStatus;
@@ -27,8 +28,9 @@ import java.util.Set;
 
 /**
  * Keeps the dashboard of an inactive store read-only: its users still open every page and download every file, but
- * nothing they send is applied. Also leaves the store's id and its trial or
- * deactivation status for the account status in the frame.
+ * nothing they send is applied. Also leaves the store's id and its trial or deactivation status for the account status
+ * in the frame. An account whose store does not exist (registered outside the app, or the store was deleted after its
+ * trial) is sent to the trial start page instead of an empty dashboard.
  */
 @Component
 public class DashboardReadOnlyInterceptor implements HandlerInterceptor {
@@ -60,14 +62,20 @@ public class DashboardReadOnlyInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws IOException {
-        Optional<Store> store = signedInStore();
-        if (store.isEmpty()) {
+        String storeId = CustomSecurityContext.getStoreId();
+        // A super admin works on stores named in the path, never on one of their own, so nothing holds them back.
+        if (storeId == null || CustomSecurityContext.hasRole(UserRole.SUPER_ADMIN.name())) {
             return true;
         }
-        request.setAttribute(STORE_ID_ATTRIBUTE, store.get().getStoreId());
-        Optional<DeactivationStatus> deactivation = storeActivity.status(store.get());
+        Store store = findStore(storeId);
+        if (store == null) {
+            response.sendRedirect(TrialStartController.PATH);
+            return false;
+        }
+        request.setAttribute(STORE_ID_ATTRIBUTE, store.getStoreId());
+        Optional<DeactivationStatus> deactivation = storeActivity.status(store);
         if (deactivation.isEmpty()) {
-            storeTrialService.status(store.get())
+            storeTrialService.status(store)
                     .ifPresent(status -> request.setAttribute(TRIAL_STATUS_ATTRIBUTE, status));
             return true;
         }
@@ -79,13 +87,10 @@ public class DashboardReadOnlyInterceptor implements HandlerInterceptor {
         return false;
     }
 
-    /** A super admin works on stores named in the path, never on one of their own, so nothing holds them back. */
-    private Optional<Store> signedInStore() {
-        if (CustomSecurityContext.hasRole(UserRole.SUPER_ADMIN.name())) {
-            return Optional.empty();
-        }
-        String storeId = CustomSecurityContext.getStoreId();
-        return storeId == null ? Optional.empty() : Optional.ofNullable(storesRepository.findById(storeId));
+    /** The ordinary read may not see a store created a moment ago, so only the consistent one says it is missing. */
+    private Store findStore(String storeId) {
+        Store store = storesRepository.findById(storeId);
+        return store != null ? store : storesRepository.findByIdConsistently(storeId);
     }
 
     private void refuse(HttpServletRequest request, HttpServletResponse response) throws IOException {
