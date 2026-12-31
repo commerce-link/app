@@ -1,0 +1,62 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{auth-layout}">
+<head>
+    <title th:text="${canStart} ? #{trial.start.title(${trialDays})} : #{trial.none.title}"></title>
+</head>
+<body>
+
+<section class="cl-card" layout:fragment="content">
+    <form th:if="${canStart}" class="cl-auth-body" id="trial-start" method="post" th:action="@{/dashboard/trial}" novalidate>
+        <header class="cl-auth-head">
+            <h1 class="cl-page-title" th:text="#{trial.start.title(${trialDays})}"></h1>
+            <p class="cl-page-lead" th:text="#{trial.start.lead}"></p>
+        </header>
+        <div th:if="${errorMessage}" class="cl-alert is-bad">
+            <i class="fas fa-exclamation-circle cl-alert-icon" aria-hidden="true"></i>
+            <p class="cl-alert-text" th:text="${errorMessage}"></p>
+        </div>
+        <div th:replace="~{fragments/settings-form :: textFieldLimited('storeName', 'registration.store-name.label', ${storeName},
+                'text', 'organization', true, ${fieldErrors?.get('storeName')}, #{registration.store-name.help}, null, null,
+                ${autofocus == 'storeName'}, ${storeNameMaxLength})}"></div>
+        <div class="cl-field" th:with="termsError=${fieldErrors?.get('termsConsent')}">
+            <label class="cl-check is-wrap">
+                <input type="checkbox" id="termsConsent" name="termsConsent" required th:checked="${termsConsent}"
+                       th:autofocus="${autofocus == 'termsConsent'}"
+                       th:attr="aria-invalid=${termsError != null ? 'true' : null},
+                                aria-describedby=${termsError != null ? 'termsConsent-error' : null}">
+                <span><th:block th:text="#{registration.terms.accept}"></th:block>
+                    <a th:if="${termsUrl != null}" th:href="${termsUrl}" target="_blank" rel="noopener"
+                       th:text="#{registration.terms.link}"></a><th:block th:unless="${termsUrl != null}"
+                       th:text="#{registration.terms.link}"></th:block>.</span>
+            </label>
+            <p th:if="${termsError != null}" class="cl-field-error" id="termsConsent-error">
+                <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+                <span th:text="#{${termsError}}"></span>
+            </p>
+        </div>
+        <p class="cl-signup-note" th:text="#{registration.trial-note(${trialRetentionDays})}"></p>
+    </form>
+    <div th:unless="${canStart}" class="cl-auth-body">
+        <header class="cl-auth-head">
+            <h1 class="cl-page-title" th:text="#{trial.none.title}"></h1>
+            <p th:unless="${storeAdmin}" class="cl-page-lead" th:text="#{trial.none.user}"></p>
+            <th:block th:if="${storeAdmin}">
+                <p th:if="${contactEmail != null}" class="cl-page-lead">
+                    <span th:text="#{trial.none.contact}"></span>
+                    <a th:href="'mailto:' + ${contactEmail}" th:text="${contactEmail}"></a>
+                </p>
+                <p th:unless="${contactEmail != null}" class="cl-page-lead" th:text="#{trial.none.unavailable}"></p>
+            </th:block>
+        </header>
+    </div>
+    <div class="cl-card-footer is-stacked">
+        <button th:if="${canStart}" type="submit" class="cl-button is-primary" form="trial-start"
+                th:text="#{trial.start.submit}"></button>
+        <button type="submit" class="cl-button" form="logout" th:text="#{general.logout}"></button>
+    </div>
+    <form id="logout" method="post" th:action="@{/logout}" hidden></form>
+</section>
+
+</body>
+</html>

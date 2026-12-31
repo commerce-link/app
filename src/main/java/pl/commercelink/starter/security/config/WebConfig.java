@@ -10,6 +10,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import pl.commercelink.starter.security.StoreAccessInterceptor;
 import pl.commercelink.starter.security.StoreApiKeyAuthorizationInterceptor;
 import pl.commercelink.registration.EmailVerificationInterceptor;
+import pl.commercelink.registration.TrialStartController;
 import pl.commercelink.starter.security.interceptor.ApiGatewayIdInterceptor;
 import pl.commercelink.web.activity.DashboardReadOnlyInterceptor;
 import pl.commercelink.web.activity.PublicStoreActivityInterceptor;
@@ -62,8 +63,10 @@ public class WebConfig {
                         .addPathPatterns("/dashboard/**");
 
                 // After the e-mail check, so an owner who has not confirmed the address yet is sent there first.
+                // It sends an account without a store to the trial start page, so that page has to stay open for one.
                 registry.addInterceptor(dashboardReadOnlyInterceptor)
-                        .addPathPatterns("/dashboard/**");
+                        .addPathPatterns("/dashboard/**")
+                        .excludePathPatterns(TrialStartController.PATH);
 
                 registry.addInterceptor(storeAccessInterceptor)
                         .addPathPatterns("/dashboard/store/**")
