@@ -19,22 +19,7 @@
         <div th:replace="~{fragments/settings-form :: textFieldLimited('storeName', 'registration.store-name.label', ${storeName},
                 'text', 'organization', true, ${fieldErrors?.get('storeName')}, #{registration.store-name.help}, null, null,
                 ${autofocus == 'storeName'}, ${storeNameMaxLength})}"></div>
-        <div class="cl-field" th:with="termsError=${fieldErrors?.get('termsConsent')}">
-            <label class="cl-check is-wrap">
-                <input type="checkbox" id="termsConsent" name="termsConsent" required th:checked="${termsConsent}"
-                       th:autofocus="${autofocus == 'termsConsent'}"
-                       th:attr="aria-invalid=${termsError != null ? 'true' : null},
-                                aria-describedby=${termsError != null ? 'termsConsent-error' : null}">
-                <span><th:block th:text="#{registration.terms.accept}"></th:block>
-                    <a th:if="${termsUrl != null}" th:href="${termsUrl}" target="_blank" rel="noopener"
-                       th:text="#{registration.terms.link}"></a><th:block th:unless="${termsUrl != null}"
-                       th:text="#{registration.terms.link}"></th:block>.</span>
-            </label>
-            <p th:if="${termsError != null}" class="cl-field-error" id="termsConsent-error">
-                <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
-                <span th:text="#{${termsError}}"></span>
-            </p>
-        </div>
+        <div th:replace="~{fragments/signup :: termsConsent}"></div>
         <p class="cl-signup-note" th:text="#{registration.trial-note(${trialRetentionDays})}"></p>
     </form>
     <div th:unless="${canStart}" class="cl-auth-body">

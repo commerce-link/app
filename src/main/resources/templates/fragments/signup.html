@@ -14,6 +14,25 @@
     <a href="/login" th:text="#{registration.sign-in.link}"></a>
 </p>
 
+<!--/* The consent to the terms, inside the form of a page that asks for it. Reads what both controllers leave in the model:
+       termsConsent (ticked before), termsUrl (or null: no link), fieldErrors and autofocus. */-->
+<div th:fragment="termsConsent" class="cl-field" th:with="termsError=${fieldErrors?.get('termsConsent')}">
+    <label class="cl-check is-wrap">
+        <input type="checkbox" id="termsConsent" name="termsConsent" required th:checked="${termsConsent}"
+               th:autofocus="${autofocus == 'termsConsent'}"
+               th:attr="aria-invalid=${termsError != null ? 'true' : null},
+                        aria-describedby=${termsError != null ? 'termsConsent-error' : null}">
+        <span><th:block th:text="#{registration.terms.accept}"></th:block>
+            <a th:if="${termsUrl != null}" th:href="${termsUrl}" target="_blank" rel="noopener"
+               th:text="#{registration.terms.link}"></a><th:block th:unless="${termsUrl != null}"
+               th:text="#{registration.terms.link}"></th:block>.</span>
+    </label>
+    <p th:if="${termsError != null}" class="cl-field-error" id="termsConsent-error">
+        <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+        <span th:text="#{${termsError}}"></span>
+    </p>
+</div>
+
 <!--/* The panel next to the registration form: what the app does and a fragment of the orders list with example data.
        The list reuses the labels of the real list (tiles, columns, statuses, due dates), so it reads like the app in
        both languages; the figure is hidden from screen readers, the text above it says the same. */-->

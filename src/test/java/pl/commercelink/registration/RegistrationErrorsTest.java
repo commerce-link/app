@@ -49,6 +49,7 @@ class RegistrationErrorsTest {
     void termsConsentErrorBelongsToTheCheckbox() {
         // when / then
         assertEquals(Optional.of("termsConsent"), RegistrationErrors.fieldOf("registration.error.terms-consent-required"));
+        assertEquals(Optional.of("termsConsent"), RegistrationErrors.fieldOf("trial.error.terms-consent-required"));
     }
 
     @Test

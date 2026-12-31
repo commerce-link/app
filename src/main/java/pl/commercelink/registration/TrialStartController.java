@@ -78,13 +78,13 @@ public class TrialStartController {
         model.addAttribute("termsConsent", termsConsent != null);
 
         if (termsConsent == null) {
-            return reject(model, "registration.error.terms-consent-required", locale);
+            return reject(model, "trial.error.terms-consent-required", locale);
         }
         try {
             trialStartService.start(CustomSecurityContext.getStoreId(), ownerEmail(), storeName);
             return "redirect:" + homeUrl;
         } catch (RegistrationException e) {
-            return reject(model, e.messageKey(), locale);
+            return reject(model, messageKey(e), locale);
         }
     }
 
@@ -113,6 +113,13 @@ public class TrialStartController {
         return CustomSecurityContext.getLoggedInUser()
                 .map(user -> (String) user.getAttribute("email"))
                 .orElse(null);
+    }
+
+    // The shared text of a failed creation speaks of the account, which exists here; only the store is missing.
+    private static String messageKey(RegistrationException e) {
+        return e.getReason() == RegistrationException.Reason.CREATION_FAILED
+                ? "trial.error.creation-failed"
+                : e.messageKey();
     }
 
     private String reject(Model model, String messageKey, Locale locale) {

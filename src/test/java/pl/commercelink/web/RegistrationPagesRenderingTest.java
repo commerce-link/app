@@ -239,14 +239,16 @@ class RegistrationPagesRenderingTest {
         // given
         Map<String, Object> model = trialStartModel(true, true);
         model.put("storeName", "Mój sklep");
-        model.put("fieldErrors", Map.of("termsConsent", "registration.error.terms-consent-required"));
+        model.put("fieldErrors", Map.of("termsConsent", "trial.error.terms-consent-required"));
         model.put("autofocus", "termsConsent");
 
         // when
         String html = render("trial-start", model);
 
         // then
-        assertThat(html).contains("value=\"Mój sklep\"").contains("zaakceptuj regulamin serwisu")
+        assertThat(html).contains("value=\"Mój sklep\"").contains("Zaakceptuj regulamin serwisu, aby rozpocząć okres próbny.")
+                .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*autofocus"))
+                .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*aria-invalid=\"true\""))
                 .containsPattern(Pattern.compile("id=\"termsConsent\"[^>]*aria-describedby=\"termsConsent-error\""));
 
         // when
@@ -290,7 +292,7 @@ class RegistrationPagesRenderingTest {
         String withoutContact = render("trial-start", model);
 
         // then
-        assertThat(withoutContact).contains("Zakładanie sklepów jest teraz wyłączone.")
+        assertThat(withoutContact).contains("Na tym koncie nie można teraz założyć sklepu.")
                 .doesNotContain("mailto:").doesNotContain("napisz do nas").doesNotContain("??");
     }
 

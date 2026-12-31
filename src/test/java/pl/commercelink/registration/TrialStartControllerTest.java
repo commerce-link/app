@@ -7,12 +7,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import pl.commercelink.starter.security.model.CustomUser;
 import pl.commercelink.stores.Store;
@@ -26,22 +29,23 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 @ExtendWith(MockitoExtension.class)
 class TrialStartControllerTest {
 
     private static final String STORE_ID = "abc123def4";
     private static final String EMAIL = "anna@sklep.pl";
+    private static final Locale POLISH = Locale.forLanguageTag("pl");
 
     @Mock private TrialStartService trialStartService;
     @Mock private StoresRepository storesRepository;
-    @Mock private MessageSource messageSource;
 
     private final ExtendedModelMap model = new ExtendedModelMap();
     private TrialStartController controller;
@@ -49,13 +53,20 @@ class TrialStartControllerTest {
     @BeforeEach
     void setUp() {
         lenient().when(trialStartService.isAvailable()).thenReturn(true);
-        controller = new TrialStartController(trialStartService, storesRepository, messageSource,
+        controller = new TrialStartController(trialStartService, storesRepository, messages(),
                 14, 14, "", "", "/dashboard");
     }
 
     @AfterEach
     void signOut() {
         SecurityContextHolder.clearContext();
+    }
+
+    private static MessageSource messages() {
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setDefaultEncoding("UTF-8");
+        return messages;
     }
 
     private static void signedInAs(Map<String, String> customAttributes) {
@@ -75,7 +86,7 @@ class TrialStartControllerTest {
     }
 
     private String start(String storeName, String termsConsent) {
-        return controller.start(storeName, termsConsent, model, Locale.ROOT);
+        return controller.start(storeName, termsConsent, model, POLISH);
     }
 
     private void verifyNothingStarted() {
@@ -139,6 +150,18 @@ class TrialStartControllerTest {
     }
 
     @Test
+    void submittedFormReachesTheServiceAndOpensThePanel() throws Exception {
+        // given
+        signedInAsAdmin();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        // when / then
+        mvc.perform(post("/dashboard/trial").param("storeName", "Mój sklep").param("termsConsent", "on"))
+                .andExpect(redirectedUrl("/dashboard"));
+        verify(trialStartService).start(STORE_ID, EMAIL, "Mój sklep");
+    }
+
+    @Test
     void startsTheTrialForAnAccountSignedInOnTheHostedPage() {
         // given: unlike the sign-in right after registration, the hosted page gives an account without OIDC claims
         signedInAs(new DefaultOAuth2User(List.of(), Map.of("email", EMAIL), "email"),
@@ -161,8 +184,8 @@ class TrialStartControllerTest {
 
         // then
         assertEquals("trial-start", view);
-        assertEquals(Map.of("termsConsent", "registration.error.terms-consent-required"),
-                model.getAttribute("fieldErrors"));
+        assertEquals(Map.of("termsConsent", "trial.error.terms-consent-required"), model.getAttribute("fieldErrors"));
+        assertEquals("termsConsent", model.getAttribute("autofocus"));
         assertEquals("Mój sklep", model.getAttribute("storeName"));
         verifyNothingStarted();
     }
@@ -191,15 +214,13 @@ class TrialStartControllerTest {
         signedInAsAdmin();
         doThrow(new RegistrationException(RegistrationException.Reason.CREATION_FAILED))
                 .when(trialStartService).start(STORE_ID, EMAIL, "Mój sklep");
-        when(messageSource.getMessage(eq("registration.error.creation-failed"), any(), any(Locale.class)))
-                .thenReturn("Nie udało się.");
 
         // when
         String view = start("Mój sklep", "on");
 
         // then
         assertEquals("trial-start", view);
-        assertEquals("Nie udało się.", model.getAttribute("errorMessage"));
+        assertEquals("Nie udało się utworzyć sklepu. Spróbuj ponownie za chwilę.", model.getAttribute("errorMessage"));
         assertEquals(true, model.getAttribute("canStart"));
         assertEquals("Mój sklep", model.getAttribute("storeName"));
     }
