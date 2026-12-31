@@ -27,8 +27,6 @@ import java.util.regex.Pattern;
 public class RegistrationService {
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
-    private static final int STORE_NAME_MIN = 2;
-    static final int STORE_NAME_MAX = 60;
 
     private final CognitoUserService cognitoUserService;
     private final StoreSeeder storeSeeder;
@@ -116,14 +114,11 @@ public class RegistrationService {
     }
 
     private String validatedStoreName(String storeName) {
-        String trimmed = storeName == null ? "" : storeName.trim();
-        if (!demoMode && trimmed.isEmpty()) {
-            throw new RegistrationException(RegistrationException.Reason.STORE_NAME_REQUIRED);
-        }
-        if (trimmed.length() < STORE_NAME_MIN || trimmed.length() > STORE_NAME_MAX) {
+        // demo has no store name field, so "name required" would point the user at nothing
+        if (demoMode && (storeName == null || storeName.trim().isEmpty())) {
             throw new RegistrationException(RegistrationException.Reason.INVALID_STORE_NAME);
         }
-        return trimmed;
+        return StoreNames.validated(storeName);
     }
 
     private RegistrationResult registerTrial(String email, String storeName, String password) {
