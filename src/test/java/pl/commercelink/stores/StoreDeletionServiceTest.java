@@ -310,6 +310,22 @@ class StoreDeletionServiceTest {
     }
 
     @Test
+    void endOfTheTrialDeletesTheStoreAndKeepsTheAccount() {
+        // given
+        Store store = trialStore();
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        stubEmptyCascade();
+
+        // when
+        boolean deleted = service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
+
+        // then
+        assertTrue(deleted);
+        verify(storesRepository).delete(store);
+        verifyNoInteractions(cognitoUserService);
+    }
+
+    @Test
     void keepsTrialStoreRecordWhenOwnerDeletionFails() {
         // given
         Store store = trialStore();

@@ -86,7 +86,8 @@ public class StoreDeletionService {
         if (store.getDemo() != null) {
             allSucceeded &= step(storeId, "cognito user", () -> deleteCognitoUser(store));
         }
-        if (store.getTrial() != null) {
+        // The account outlives the trial: it still opens Transfer and can start another trial.
+        if (store.getTrial() != null && guard != Guard.TRIAL_ONLY) {
             allSucceeded &= step(storeId, "cognito user", () -> deleteTrialOwner(store));
         }
         allSucceeded &= step(storeId, "schedules", () -> deleteSchedules(store));
