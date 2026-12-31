@@ -26,10 +26,13 @@ import pl.commercelink.payments.PaymentProviderFactory;
 import pl.commercelink.pricelist.PricelistEventScheduler;
 import pl.commercelink.provider.ProviderFactory;
 import pl.commercelink.receipts.ReceiptProviderFactory;
+import pl.commercelink.scheduling.EventBridgeSchedules;
 import pl.commercelink.shipping.ShippingProviderFactory;
 import pl.commercelink.users.CognitoUserService;
 import pl.commercelink.warehouse.builtin.WarehouseDocument;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @Slf4j
@@ -106,9 +109,7 @@ public class StoreDeletionService {
         allSucceeded &= step(storeId, "promotions", () -> wipeRepository.deleteAll(wipeRepository.findPromotions(storeId)));
         allSucceeded &= step(storeId, "marketplace offer links", () -> wipeRepository.deleteAll(wipeRepository.findExternalOfferLinks(storeId)));
         if (store.getTrial() != null) {
-            // The counts are billing data that outlive a deleted paying store; a trial is never billed.
-            allSucceeded &= step(storeId, "schedule execution counts",
-                    () -> wipeRepository.deleteAll(wipeRepository.findScheduleExecutionCounts(storeId)));
+            allSucceeded &= step(storeId, "schedule execution counts", () -> deleteTrialExecutionCounts(store));
         }
         allSucceeded &= step(storeId, "s3 objects", () -> storeFilesWipe.deleteAllVersions(storesBucket, storeId + "/"));
         allSucceeded &= step(storeId, "inventory cache", () -> storeInventoryCache.evict(storeId));
@@ -175,6 +176,19 @@ public class StoreDeletionService {
         if (ownerEmail != null && !ownerEmail.isBlank()) {
             cognitoUserService.deleteStoreOwner(ownerEmail, store.getStoreId());
         }
+    }
+
+    /**
+     * A trial is never billed, but a paying store deleted earlier may have left its counts under the same number, and
+     * they still have to be invoiced. The day the trial started stays too, because it can hold runs of both.
+     */
+    private void deleteTrialExecutionCounts(Store store) {
+        store.getTrial().startedAtInstant()
+                .map(start -> LocalDate.ofInstant(start, ZoneId.of(EventBridgeSchedules.TIMEZONE)))
+                .ifPresent(startDay -> wipeRepository.deleteAll(
+                        wipeRepository.findScheduleExecutionCounts(store.getStoreId()).stream()
+                                .filter(count -> count.getExecutionDate().isAfter(startDay))
+                                .toList()));
     }
 
     private void deleteOrders(String storeId) {
