@@ -314,7 +314,7 @@ class StoreDeletionServiceTest {
     }
 
     @Test
-    void endOfTheTrialDeletesTheStoreAndKeepsTheAccount() {
+    void endOfTheTrialDeletesTheStoreAndOnlyAnUnconfirmedAccount() {
         // given
         Store store = trialStore();
         when(storesRepository.findById(STORE_ID)).thenReturn(store);
@@ -325,8 +325,25 @@ class StoreDeletionServiceTest {
 
         // then
         assertTrue(deleted);
+        verify(cognitoUserService).deleteUnconfirmedStoreOwner("owner@example.com", STORE_ID);
+        verifyNoMoreInteractions(cognitoUserService);
         verify(storesRepository).delete(store);
-        verifyNoInteractions(cognitoUserService);
+    }
+
+    @Test
+    void endOfTheTrialKeepsStoreRecordWhenUnconfirmedOwnerDeletionFails() {
+        // given
+        Store store = trialStore();
+        when(storesRepository.findById(STORE_ID)).thenReturn(store);
+        doThrow(new RuntimeException("cognito down")).when(cognitoUserService).deleteUnconfirmedStoreOwner(any(), any());
+        stubEmptyCascade();
+
+        // when
+        boolean deleted = service.deleteStore(STORE_ID, StoreDeletionService.Guard.TRIAL_ONLY);
+
+        // then
+        assertFalse(deleted);
+        verify(storesRepository, never()).delete(any(Store.class));
     }
 
     @Test

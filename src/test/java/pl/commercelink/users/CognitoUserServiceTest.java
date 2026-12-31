@@ -16,6 +16,8 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeTy
 import software.amazon.awssdk.services.cognitoidentityprovider.model.MessageActionType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.UserNotFoundException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -142,12 +144,72 @@ class CognitoUserServiceTest {
         verify(cognitoClient, never()).adminDeleteUser(any(AdminDeleteUserRequest.class));
     }
 
-    private static AdminGetUserResponse accountOfStore(String storeId) {
+    @Test
+    void deleteUnconfirmedStoreOwnerDeletesAccountWhoseEmailWasNeverConfirmed() {
+        // given
+        when(cognitoClient.adminGetUser(any(AdminGetUserRequest.class)))
+                .thenReturn(accountOfStore("abc123def4", emailVerified("false")));
+        ArgumentCaptor<AdminDeleteUserRequest> deleteCaptor = ArgumentCaptor.forClass(AdminDeleteUserRequest.class);
+
+        // when
+        cognitoUserService.deleteUnconfirmedStoreOwner("user@example.com", "abc123def4");
+
+        // then
+        verify(cognitoClient).adminDeleteUser(deleteCaptor.capture());
+        assertEquals(POOL_ID, deleteCaptor.getValue().userPoolId());
+        assertEquals("user@example.com", deleteCaptor.getValue().username());
+    }
+
+    @Test
+    void deleteUnconfirmedStoreOwnerKeepsConfirmedAccount() {
+        // given
+        when(cognitoClient.adminGetUser(any(AdminGetUserRequest.class)))
+                .thenReturn(accountOfStore("abc123def4", emailVerified("true")));
+
+        // when
+        cognitoUserService.deleteUnconfirmedStoreOwner("user@example.com", "abc123def4");
+
+        // then
+        verify(cognitoClient, never()).adminDeleteUser(any(AdminDeleteUserRequest.class));
+    }
+
+    @Test
+    void deleteUnconfirmedStoreOwnerKeepsAccountWithoutTheConfirmationAttribute() {
+        // given
+        when(cognitoClient.adminGetUser(any(AdminGetUserRequest.class))).thenReturn(accountOfStore("abc123def4"));
+
+        // when
+        cognitoUserService.deleteUnconfirmedStoreOwner("user@example.com", "abc123def4");
+
+        // then
+        verify(cognitoClient, never()).adminDeleteUser(any(AdminDeleteUserRequest.class));
+    }
+
+    @Test
+    void deleteUnconfirmedStoreOwnerKeepsUnconfirmedAccountOfAnotherStore() {
+        // given
+        when(cognitoClient.adminGetUser(any(AdminGetUserRequest.class)))
+                .thenReturn(accountOfStore("other-store", emailVerified("false")));
+
+        // when
+        cognitoUserService.deleteUnconfirmedStoreOwner("user@example.com", "abc123def4");
+
+        // then
+        verify(cognitoClient, never()).adminDeleteUser(any(AdminDeleteUserRequest.class));
+    }
+
+    private static AttributeType emailVerified(String value) {
+        return AttributeType.builder().name("email_verified").value(value).build();
+    }
+
+    private static AdminGetUserResponse accountOfStore(String storeId, AttributeType... furtherAttributes) {
+        List<AttributeType> attributes = new ArrayList<>(List.of(
+                AttributeType.builder().name("custom:role").value("ADMIN").build(),
+                AttributeType.builder().name("custom:storeId").value(storeId).build()));
+        attributes.addAll(List.of(furtherAttributes));
         return AdminGetUserResponse.builder()
                 .username("user@example.com")
-                .userAttributes(
-                        AttributeType.builder().name("custom:role").value("ADMIN").build(),
-                        AttributeType.builder().name("custom:storeId").value(storeId).build())
+                .userAttributes(attributes)
                 .build();
     }
 }

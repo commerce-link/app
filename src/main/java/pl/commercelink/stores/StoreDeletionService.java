@@ -89,9 +89,8 @@ public class StoreDeletionService {
         if (store.getDemo() != null) {
             allSucceeded &= step(storeId, "cognito user", () -> deleteCognitoUser(store));
         }
-        // The account outlives the trial: it still opens Transfer and can start another trial.
-        if (store.getTrial() != null && guard != Guard.TRIAL_ONLY) {
-            allSucceeded &= step(storeId, "cognito user", () -> deleteTrialOwner(store));
+        if (store.getTrial() != null) {
+            allSucceeded &= step(storeId, "cognito user", () -> deleteTrialOwner(store, guard));
         }
         allSucceeded &= step(storeId, "schedules", () -> deleteSchedules(store));
         allSucceeded &= step(storeId, "orders", () -> deleteOrders(storeId));
@@ -171,9 +170,19 @@ public class StoreDeletionService {
         cognitoUserService.deleteUser(store.getDemo().getOwnerEmail());
     }
 
-    private void deleteTrialOwner(Store store) {
+    /**
+     * The account outlives the trial: it still opens Transfer and can start another trial. One whose e-mail was never
+     * confirmed goes with the store: its owner never got into the application, and the address would stay taken in the
+     * registration for good.
+     */
+    private void deleteTrialOwner(Store store, Guard guard) {
         String ownerEmail = store.getTrial().getOwnerEmail();
-        if (ownerEmail != null && !ownerEmail.isBlank()) {
+        if (ownerEmail == null || ownerEmail.isBlank()) {
+            return;
+        }
+        if (guard == Guard.TRIAL_ONLY) {
+            cognitoUserService.deleteUnconfirmedStoreOwner(ownerEmail, store.getStoreId());
+        } else {
             cognitoUserService.deleteStoreOwner(ownerEmail, store.getStoreId());
         }
     }
