@@ -268,7 +268,7 @@ class RegistrationPagesRenderingTest {
         String html = render("trial-start", trialStartModel(false, false));
 
         // then
-        assertThat(html).contains("Nie masz sklepu w CommerceLink").contains("Zgłoś się do administratora sklepu")
+        assertThat(html).contains("Nie masz sklepu w\u00a0CommerceLink").contains("Zgłoś się do administratora sklepu")
                 .contains("action=\"/logout\"")
                 .doesNotContain("action=\"/dashboard/trial\"").doesNotContain("Rozpocznij")
                 .doesNotContain("mailto:").doesNotContain("??");
